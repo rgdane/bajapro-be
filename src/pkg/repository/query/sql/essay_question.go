@@ -137,6 +137,14 @@ func (repo *essayQuestionRepository) FindEssayQuestionsByCodeQuestionID(codeQues
 		FindAll()
 }
 
+func (repo *essayQuestionRepository) UpdateEssayQuestion(id int64, updates map[string]interface{}) (*models.EssayQuestion, error) {
+	return repo.getQueryBuilder().UpdateByID(id, updates)
+}
+
+func (repo *essayQuestionRepository) RemoveEssayQuestion(id int64) error {
+	return repo.getQueryBuilder().Delete(id)
+}
+
 func (repo *essayQuestionRepository) FindActiveEssayQuestions() (
 	[]models.EssayQuestion,
 	error,

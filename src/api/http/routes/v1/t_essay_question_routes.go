@@ -14,6 +14,8 @@ func EssayQuestionRoute(router fiber.Router, c *container.AppContainer) {
 	app := router.Group("essay_questions", middleware.JWTMiddleware())
 	app.Get("/code_questions/:codeQuestionID", controllers.GetEssayQuestionsByCodeQuestionID(c))
 	app.Get("/:id", controllers.GetEssayQuestionByID(c))
-	app.Post("/", controllers.CreateEssayQuestions(c))
+	app.Post("/", middleware.RequireRole("admin"), controllers.CreateEssayQuestions(c))
+	app.Put("/:id", middleware.RequireRole("admin"), controllers.UpdateEssayQuestion(c))
+	app.Delete("/:id", middleware.RequireRole("admin"), controllers.DeleteEssayQuestion(c))
 	
 }

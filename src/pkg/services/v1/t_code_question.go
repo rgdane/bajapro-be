@@ -22,6 +22,8 @@ type TCodeQuestionService interface {
 	GetCodeQuestionsBySubLessonID(subLessonID int64) ([]models.CodeQuestion, error)
 	GetCodeQuestionByID(id int64) (*models.CodeQuestion, error)
 	CreateCodeQuestion(data *models.CodeQuestion) (*models.CodeQuestion, error)
+	UpdateCodeQuestion(id int64, updates map[string]interface{}) (*models.CodeQuestion, error)
+	DeleteCodeQuestion(id int64) error
 	RunCodeTest(input *dto.CodeTestRunDto) (*dto.CodeTestRunResponseDto, error)
 	SubmitCodeTest(
 		userID int64,
@@ -95,7 +97,15 @@ func (s *tCodeQuestionService) GetCodeQuestionsBySubLessonID(subLessonID int64) 
 }
 
 func (s *tCodeQuestionService) CreateCodeQuestion(data *models.CodeQuestion) (*models.CodeQuestion, error) {
-	data, err := s.repo.CreateTCodeQuestion(data)
+	existing, err := s.repo.FindTCodeQuestionsBySubLessonID(data.SubLessonID)
+	if err != nil {
+		return nil, gorm_err.TranslateGormError(err)
+	}
+	if len(existing) > 0 {
+		return nil, errors.New("sub lesson ini sudah memiliki soal")
+	}
+
+	data, err = s.repo.CreateTCodeQuestion(data)
 	if err != nil {
 		return nil, gorm_err.TranslateGormError(err)
 	}
@@ -108,6 +118,53 @@ func (s *tCodeQuestionService) GetCodeQuestionByID(id int64) (*models.CodeQuesti
 		return nil, gorm_err.TranslateGormError(err)
 	}
 	return data, nil
+}
+
+func (s *tCodeQuestionService) UpdateCodeQuestion(id int64, updates map[string]interface{}) (*models.CodeQuestion, error) {
+	if raw, ok := updates["sub_lesson_id"]; ok {
+		if subLessonID, ok := raw.(int64); ok {
+			existing, err := s.repo.FindTCodeQuestionsBySubLessonID(subLessonID)
+			if err != nil {
+				return nil, gorm_err.TranslateGormError(err)
+			}
+			for _, question := range existing {
+				if question.ID != id {
+					return nil, errors.New("sub lesson ini sudah memiliki soal")
+				}
+			}
+		}
+	}
+
+	data, err := s.repo.UpdateTCodeQuestion(id, updates)
+	if err != nil {
+		return nil, gorm_err.TranslateGormError(err)
+	}
+	return data, nil
+}
+
+func (s *tCodeQuestionService) DeleteCodeQuestion(id int64) error {
+	answers, err := s.tCodeAnswerRepository.FindTCodeAnswersByCodeQuestionID(id)
+	if err != nil {
+		return gorm_err.TranslateGormError(err)
+	}
+	if len(answers) > 0 {
+		return errors.New("soal tidak bisa dihapus karena sudah dikerjakan siswa")
+	}
+
+	essays, err := s.essayQuestionRepository.FindEssayQuestionsByCodeQuestionID(id)
+	if err != nil {
+		return gorm_err.TranslateGormError(err)
+	}
+	for _, essay := range essays {
+		if err := s.essayQuestionRepository.RemoveEssayQuestion(essay.ID); err != nil {
+			return gorm_err.TranslateGormError(err)
+		}
+	}
+
+	if err := s.repo.RemoveTCodeQuestion(id); err != nil {
+		return gorm_err.TranslateGormError(err)
+	}
+	return nil
 }
 
 func (s *tCodeQuestionService) RunCodeTest(

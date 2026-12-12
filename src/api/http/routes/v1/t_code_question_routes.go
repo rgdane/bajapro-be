@@ -14,7 +14,9 @@ func TCodeQuestionRoute(router fiber.Router, c *container.AppContainer) {
 	app := router.Group("code_questions", middleware.JWTMiddleware())
 	app.Get("/sub_lesson/:subLessonID", controllers.GetTcodeQuestionsBySubLessonID(c))
 	app.Get("/:id", controllers.GetTCodeQuestionByID(c))
-	app.Post("/", controllers.CreateTCodeQuestions(c))
+	app.Post("/", middleware.RequireRole("admin"), controllers.CreateTCodeQuestions(c))
+	app.Put("/:id", middleware.RequireRole("admin"), controllers.UpdateTCodeQuestion(c))
+	app.Delete("/:id", middleware.RequireRole("admin"), controllers.DeleteTCodeQuestion(c))
 	app.Post("/:questionID/run", controllers.RunCodeTest(c))
 	app.Post("/:questionID/submit", controllers.SubmitCodeTest(c))
 

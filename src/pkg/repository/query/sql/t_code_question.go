@@ -136,3 +136,11 @@ func (repo *tCodeQuestionRepository) FindTCodeQuestionsBySubLessonID(subLessonID
 		WithPreloads("SubLesson", "CodeAnswers", "EssayQuestions", "CodeHistoryLogs").
 		FindAll()
 }
+
+func (repo *tCodeQuestionRepository) UpdateTCodeQuestion(id int64, updates map[string]interface{}) (*models.CodeQuestion, error) {
+	return repo.getQueryBuilder().UpdateByID(id, updates)
+}
+
+func (repo *tCodeQuestionRepository) RemoveTCodeQuestion(id int64) error {
+	return repo.getQueryBuilder().Delete(id)
+}

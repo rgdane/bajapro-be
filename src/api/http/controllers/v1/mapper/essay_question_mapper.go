@@ -9,6 +9,7 @@ import (
 
 func CreateEssayQuestionDtoToModel(dto *dto.EssayQuestionCreateDto) (*models.EssayQuestion, error) {
 	data := &models.EssayQuestion{
+		SubLessonID:    dto.SubLessonID,
 		CodeQuestionID: dto.CodeQuestionId,
 		EssayQuestion:  dto.EssayQuestion,
 		Answer:         dto.Answer,
@@ -18,6 +19,35 @@ func CreateEssayQuestionDtoToModel(dto *dto.EssayQuestionCreateDto) (*models.Ess
 	}
 
 	return data, nil
+}
+
+func UpdateEssayQuestionDtoToModel(dto *dto.EssayQuestionUpdateDto) (map[string]interface{}, error) {
+	payload := make(map[string]interface{})
+	if dto.SubLessonID != nil {
+		payload["sub_lesson_id"] = *dto.SubLessonID
+	}
+	if dto.CodeQuestionID != nil {
+		payload["code_question_id"] = *dto.CodeQuestionID
+	}
+	if dto.EssayQuestion != nil {
+		payload["essay_question"] = *dto.EssayQuestion
+	}
+	if dto.Answer != nil {
+		payload["answer"] = *dto.Answer
+	}
+	if dto.Answer2 != nil {
+		payload["answer_2"] = *dto.Answer2
+	}
+	if dto.Answer3 != nil {
+		payload["answer_3"] = *dto.Answer3
+	}
+	if dto.Answer4 != nil {
+		payload["answer_4"] = *dto.Answer4
+	}
+	if dto.IsActive != nil {
+		payload["isactive"] = *dto.IsActive
+	}
+	return payload, nil
 }
 
 func EssayQuestionModelToResponseDto(data *models.EssayQuestion) (*dto.EssayQuestionResponseDto, error) {

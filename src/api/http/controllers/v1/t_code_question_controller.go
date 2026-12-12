@@ -64,6 +64,40 @@ func GetTCodeQuestionByID(cn *container.AppContainer) fiber.Handler {
 	}
 }
 
+func UpdateTCodeQuestion(cn *container.AppContainer) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		id, err := strconv.ParseInt(c.Params("id"), 10, 64)
+		if err != nil {
+			return presenters.ErrorResponseWithMessage(c, fiber.StatusBadRequest, "Invalid question ID")
+		}
+
+		var input dto.TCodeQuestionUpdateDto
+		if err := c.BodyParser(&input); err != nil {
+			return presenters.ErrorResponseWithMessage(c, fiber.StatusBadRequest, "Invalid request")
+		}
+
+		updated, err := cn.TCodeQuestionHandler.UpdateTCodeQuestionHandler(id, &input)
+		if err != nil {
+			return presenters.ErrorResponse(c, fiber.StatusInternalServerError, err)
+		}
+		return presenters.SuccessResponse(c, updated)
+	}
+}
+
+func DeleteTCodeQuestion(cn *container.AppContainer) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		id, err := strconv.ParseInt(c.Params("id"), 10, 64)
+		if err != nil {
+			return presenters.ErrorResponseWithMessage(c, fiber.StatusBadRequest, "Invalid question ID")
+		}
+
+		if err := cn.TCodeQuestionHandler.DeleteTCodeQuestionHandler(id); err != nil {
+			return presenters.ErrorResponse(c, fiber.StatusInternalServerError, err)
+		}
+		return presenters.SuccessResponseWithMessage(c, "Soal berhasil dihapus", nil)
+	}
+}
+
 func RunCodeTest(cn *container.AppContainer) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 
