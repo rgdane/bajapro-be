@@ -94,6 +94,10 @@ func (s *mSubLessonService) GetAllMSubLessons(filter dto.MSubLessonFilterDto) ([
 		repo = repo.WithPreloads("Lesson")
 	}
 
+	if filter.LessonID != nil {
+		repo = repo.WithWhere("lesson_id = ?", *filter.LessonID)
+	}
+
 	if filter.Sort != "" && filter.Order != "" {
 		orderClause := filter.Sort + " " + filter.Order
 		repo = repo.WithOrder(orderClause)

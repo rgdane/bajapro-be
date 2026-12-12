@@ -3,17 +3,18 @@ package seeders
 import "gorm.io/gorm"
 
 func InitSeeder(db *gorm.DB) {
-	SeedPermissions(db)
-	SeedRoles(db)
-	SeedAdmin(db)
-	SeedUsers(db)
+	SeedSchools(db)
 	SeedClasses(db)
+	SeedUsers(db)
+
 	SeedBadgeSettings(db)
 	SeedCourses(db)
 	SeedLevels(db)
 	SeedLessons(db)
 	SeedSubLessons(db)
 	SeedMaterials(db)
+	SeedCodeQuestions(db)
+	SeedEssayQuestions(db)
 
 	// SeedFlowcharts(db)
 	// SeedDepartments(db)

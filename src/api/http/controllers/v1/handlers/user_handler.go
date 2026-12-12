@@ -94,6 +94,9 @@ func (h *UserHandler) GetAllUsersHandler(filter dto.UserFilterDto) ([]models.Use
 
 	var total int64
 	db := h.Service.GetDB()
+	if filter.Role != "" {
+		db = db.Where("role = ?", filter.Role)
+	}
 	if filter.Name != "" {
 		db = db.Where("name ILIKE ?", "%"+filter.Name+"%")
 	}

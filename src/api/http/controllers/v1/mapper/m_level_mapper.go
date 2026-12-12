@@ -13,7 +13,8 @@ func CreateMLevelDtoToModel(dto *dto.CreateMLevelDto) (*models.MLevel, error) {
 	}
 
 	data := &models.MLevel{
-		
+		LevelName:   dto.LevelName,
+		Description: dto.Description,
 	}
 
 	return data, nil
@@ -36,7 +37,7 @@ func UpdateMLevelDtoToModel(dto *dto.UpdateMLevelDto) (
 	}
 
 	if dto.IsActive != nil {
-		payload["is_active"] = *dto.IsActive
+		payload["isactive"] = *dto.IsActive
 	}
 
 	return payload, associations, nil

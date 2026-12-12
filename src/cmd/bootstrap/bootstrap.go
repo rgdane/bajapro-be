@@ -13,11 +13,15 @@ func Setup() {
 	InitPostgres()
 	// InitNeo4j()
 
-	//runMigrate()
+	runMigrate()
+	runSeeder()
 	InitFiber()
 }
 
 func runMigrate() {
 	migrations.Migrate()
+}
+
+func runSeeder() {
 	seeders.InitSeeder(config.DB)
 }
