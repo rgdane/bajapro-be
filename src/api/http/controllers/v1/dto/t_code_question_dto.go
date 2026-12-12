@@ -12,9 +12,15 @@ type TCodeQuestionCreateDto struct {
 	Image            string `json:"image"`
 	Score            int    `json:"score" validate:"required"`
 	Hint             string `json:"hint"`
-	TestCasesData    string `json:"test_cases_data" validate:"required"`
-	SolutionTemplate string `json:"solution_template"`
-	ClassName        string `json:"class_name"`
+}
+
+type TCodeQuestionUpdateDto struct {
+	SubLessonID  *int64  `json:"sub_lesson_id"`
+	CodeQuestion *string `json:"code_question"`
+	Image        *string `json:"image"`
+	Score        *int    `json:"score"`
+	Hint         *string `json:"hint"`
+	IsActive     *bool   `json:"isactive"`
 }
 
 // TCodeQuestionResponseDto represents a detailed view of TCodeQuestion with related data.

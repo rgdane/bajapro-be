@@ -84,7 +84,6 @@ func (h *TCodeQuestionHandler) SubmitCodeTestHandler(
 	userID int64,
 	input *dto.SubmitCodeTestDto,
 ) (*dto.SubmitCodeTestResponseDto, error) {
-
 	db := h.Service.GetDB().Begin()
 	committed := false
 
@@ -112,4 +111,65 @@ func (h *TCodeQuestionHandler) SubmitCodeTestHandler(
 	committed = true
 
 	return result, nil
+}
+
+func (h *TCodeQuestionHandler) UpdateTCodeQuestionHandler(id int64, input *dto.TCodeQuestionUpdateDto) (*dto.TCodeQuestionResponseDto, error) {
+	db := h.Service.GetDB().Begin()
+	committed := false
+
+	defer func() {
+		if r := recover(); r != nil {
+			db.Rollback()
+			panic(r)
+		}
+		if !committed {
+			db.Rollback()
+		}
+	}()
+
+	svc := h.Service.WithTx(db)
+
+	payload, err := mapper.UpdateTCodeQuestionDtoToModel(input)
+	if err != nil {
+		return nil, err
+	}
+
+	updated, err := svc.UpdateCodeQuestion(id, payload)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := db.Commit().Error; err != nil {
+		return nil, err
+	}
+	committed = true
+
+	return mapper.TCodeQuestionModelToResponseDto(updated)
+}
+
+func (h *TCodeQuestionHandler) DeleteTCodeQuestionHandler(id int64) error {
+	db := h.Service.GetDB().Begin()
+	committed := false
+
+	defer func() {
+		if r := recover(); r != nil {
+			db.Rollback()
+			panic(r)
+		}
+		if !committed {
+			db.Rollback()
+		}
+	}()
+
+	svc := h.Service.WithTx(db)
+
+	if err := svc.DeleteCodeQuestion(id); err != nil {
+		return err
+	}
+
+	if err := db.Commit().Error; err != nil {
+		return err
+	}
+	committed = true
+	return nil
 }

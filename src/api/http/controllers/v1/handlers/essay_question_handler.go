@@ -72,3 +72,41 @@ func (h *EssayQuestionHandler) GetEssayQuestionHandlerByID(filter dto.EssayQuest
 	}
 	return mapper.EssayQuestionModelToResponseDto(data)
 }
+
+func (h *EssayQuestionHandler) UpdateEssayQuestionHandler(id int64, input *dto.EssayQuestionUpdateDto) (*dto.EssayQuestionResponseDto, error) {
+	db := h.Service.GetDB().Begin()
+	committed := false
+
+	defer func() {
+		if r := recover(); r != nil {
+			db.Rollback()
+			panic(r)
+		}
+		if !committed {
+			db.Rollback()
+		}
+	}()
+
+	svc := h.Service.WithTx(db)
+
+	payload, err := mapper.UpdateEssayQuestionDtoToModel(input)
+	if err != nil {
+		return nil, err
+	}
+
+	updated, err := svc.UpdateEssayQuestion(id, payload)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := db.Commit().Error; err != nil {
+		return nil, err
+	}
+	committed = true
+
+	return mapper.EssayQuestionModelToResponseDto(updated)
+}
+
+func (h *EssayQuestionHandler) DeleteEssayQuestionHandler(id int64) error {
+	return h.Service.DeleteEssayQuestion(id)
+}

@@ -19,6 +19,29 @@ func CreateTCodeQuestionDtoToModel(dto *dto.TCodeQuestionCreateDto) (*models.Cod
 	return data, nil
 }
 
+func UpdateTCodeQuestionDtoToModel(dto *dto.TCodeQuestionUpdateDto) (map[string]interface{}, error) {
+	payload := make(map[string]interface{})
+	if dto.SubLessonID != nil {
+		payload["sub_lesson_id"] = *dto.SubLessonID
+	}
+	if dto.CodeQuestion != nil {
+		payload["code_question"] = *dto.CodeQuestion
+	}
+	if dto.Image != nil {
+		payload["image"] = *dto.Image
+	}
+	if dto.Score != nil {
+		payload["score"] = *dto.Score
+	}
+	if dto.Hint != nil {
+		payload["hint"] = *dto.Hint
+	}
+	if dto.IsActive != nil {
+		payload["isactive"] = *dto.IsActive
+	}
+	return payload, nil
+}
+
 func TCodeQuestionModelToResponseDto(data *models.CodeQuestion) (*dto.TCodeQuestionResponseDto, error) {
 	if data == nil {
 		return nil, nil

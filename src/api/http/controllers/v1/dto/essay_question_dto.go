@@ -7,12 +7,24 @@ import (
 )
 
 type EssayQuestionCreateDto struct {
+	SubLessonID    int64  `json:"sub_lesson_id"`
 	CodeQuestionId int64  `json:"code_question_id" validate:"required"`
 	EssayQuestion  string `json:"essay_question" validate:"required"`
 	Answer         string `json:"answer"`
 	Answer2        string `json:"answer_2"`
 	Answer3        string `json:"answer_3"`
 	Answer4        string `json:"answer_4"`
+}
+
+type EssayQuestionUpdateDto struct {
+	SubLessonID    *int64  `json:"sub_lesson_id"`
+	CodeQuestionID *int64  `json:"code_question_id"`
+	EssayQuestion  *string `json:"essay_question"`
+	Answer         *string `json:"answer"`
+	Answer2        *string `json:"answer_2"`
+	Answer3        *string `json:"answer_3"`
+	Answer4        *string `json:"answer_4"`
+	IsActive       *bool   `json:"isactive"`
 }
 
 // EssayQuestionResponseDto represents a detailed view of EssayQuestion with related data.

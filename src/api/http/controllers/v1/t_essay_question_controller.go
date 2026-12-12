@@ -64,3 +64,37 @@ func GetEssayQuestionByID(cn *container.AppContainer) fiber.Handler {
 	}
 }
 
+func UpdateEssayQuestion(cn *container.AppContainer) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		id, err := strconv.ParseInt(c.Params("id"), 10, 64)
+		if err != nil {
+			return presenters.ErrorResponseWithMessage(c, fiber.StatusBadRequest, "Invalid Essay Question ID")
+		}
+
+		var input dto.EssayQuestionUpdateDto
+		if err := c.BodyParser(&input); err != nil {
+			return presenters.ErrorResponseWithMessage(c, fiber.StatusBadRequest, "Invalid request")
+		}
+
+		updated, err := cn.EssayQuestionHandler.UpdateEssayQuestionHandler(id, &input)
+		if err != nil {
+			return presenters.ErrorResponse(c, fiber.StatusInternalServerError, err)
+		}
+		return presenters.SuccessResponse(c, updated)
+	}
+}
+
+func DeleteEssayQuestion(cn *container.AppContainer) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		id, err := strconv.ParseInt(c.Params("id"), 10, 64)
+		if err != nil {
+			return presenters.ErrorResponseWithMessage(c, fiber.StatusBadRequest, "Invalid Essay Question ID")
+		}
+
+		if err := cn.EssayQuestionHandler.DeleteEssayQuestionHandler(id); err != nil {
+			return presenters.ErrorResponse(c, fiber.StatusInternalServerError, err)
+		}
+		return presenters.SuccessResponseWithMessage(c, "Essay question berhasil dihapus", nil)
+	}
+}
+

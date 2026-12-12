@@ -20,6 +20,8 @@ type EssayQuestionRepository interface {
 	FindEssayQuestionByID(id int64) (*models.EssayQuestion, error)
 	FindEssayQuestionsByCodeQuestionID(codeQuestionID int64) ([]models.EssayQuestion, error)
 	CreateEssayQuestion(data *models.EssayQuestion) (*models.EssayQuestion, error)
+	UpdateEssayQuestion(id int64, updates map[string]interface{}) (*models.EssayQuestion, error)
+	RemoveEssayQuestion(id int64) error
 	FindActiveEssayQuestions() (
 	[]models.EssayQuestion,
 	error,

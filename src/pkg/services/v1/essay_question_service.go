@@ -14,6 +14,8 @@ type EssayQuestionService interface {
 	GetEssayQuestionsByCodeQuestionID(codeQuestionID int64) ([]models.EssayQuestion, error)
 	GetEssayQuestionByID(id int64) (*models.EssayQuestion, error)
 	CreateEssayQuestion(data *models.EssayQuestion) (*models.EssayQuestion, error)
+	UpdateEssayQuestion(id int64, updates map[string]interface{}) (*models.EssayQuestion, error)
+	DeleteEssayQuestion(id int64) error
 	GetDB() *gorm.DB
 }
 
@@ -62,6 +64,19 @@ func (s *essayQuestionService) GetEssayQuestionByID(id int64) (*models.EssayQues
 		return nil, gorm_err.TranslateGormError(err)
 	}
 	return data, nil
+}
+
+func (s *essayQuestionService) UpdateEssayQuestion(id int64, updates map[string]interface{}) (*models.EssayQuestion, error) {
+	data, err := s.repo.UpdateEssayQuestion(id, updates)
+	if err != nil {
+		return nil, gorm_err.TranslateGormError(err)
+	}
+	return data, nil
+}
+
+func (s *essayQuestionService) DeleteEssayQuestion(id int64) error {
+	err := s.repo.RemoveEssayQuestion(id)
+	return gorm_err.TranslateGormError(err)
 }
 
 
