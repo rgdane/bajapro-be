@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"time"
 
 	"jk-api/api/http/controllers/v1/dto"
 	"jk-api/internal/config"
@@ -16,6 +17,8 @@ import (
 
 	"gorm.io/gorm"
 )
+
+var compilerClient = &http.Client{Timeout: 3 * time.Minute}
 
 type TCodeQuestionService interface {
 	WithTx(tx *gorm.DB) TCodeQuestionService
@@ -286,6 +289,10 @@ func (s *tCodeQuestionService) SubmitCodeTest(
 
 	totalEssayScore := 0
 
+	if len(input.EssayQuestionID) != len(input.Answer) {
+		return nil, errors.New("jumlah essay_question_id dan answer tidak sama")
+	}
+
 	for i, essayID := range input.EssayQuestionID {
 
 		essayQuestion, err := s.essayQuestionRepository.FindEssayQuestionByID(essayID)
@@ -305,23 +312,28 @@ func (s *tCodeQuestionService) SubmitCodeTest(
 		form.Add("esay_answer4", essayQuestion.Answer4)
 		form.Add("user_answer", input.Answer[i])
 
-		resp, err := http.PostForm(
+		resp, err := compilerClient.PostForm(
 			config.AppConfig.CompilerURL+"/compiler/generate/grade",
 			form,
 		)
 
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("gagal menghubungi compiler: %w", err)
 		}
-
-		defer resp.Body.Close()
 
 		var grade struct {
 			Output int `json:"output"`
 		}
 
-		if err := json.NewDecoder(resp.Body).Decode(&grade); err != nil {
-			return nil, err
+		if resp.StatusCode != http.StatusOK {
+			resp.Body.Close()
+			return nil, fmt.Errorf("compiler mengembalikan status %d", resp.StatusCode)
+		}
+
+		decodeErr := json.NewDecoder(resp.Body).Decode(&grade)
+		resp.Body.Close()
+		if decodeErr != nil {
+			return nil, decodeErr
 		}
 
 		totalEssayScore += grade.Output
