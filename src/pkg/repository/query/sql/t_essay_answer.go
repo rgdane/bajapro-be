@@ -139,3 +139,11 @@ func (repo *tEssayAnswerRepository) FindTEssayAnswersByEssayQuestionIDAndUserID(
 		WithPreloads("EssayQuestion", "User").
 		FindOne()
 }
+
+func (repo *tEssayAnswerRepository) FindTEssayAnswersByUserID(userID int64) ([]models.TEssayAnswer, error) {
+	return repo.getQueryBuilder().
+		WithWhere(func(db *gorm.DB) *gorm.DB {
+			return db.Where("user_id = ?", userID)
+		}).
+		FindAll()
+}

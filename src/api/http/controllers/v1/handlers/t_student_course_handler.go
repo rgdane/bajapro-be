@@ -138,3 +138,10 @@ func (h *TStudentCourseHandler) GetCourseProgressHandler(
 
 	return data, nil
 }
+
+func (h *TStudentCourseHandler) GetCourseReportHandler(
+	studentID int64,
+	courseID int64,
+) (*dto.CourseReportResponse, error) {
+	return h.Service.GetCourseReport(studentID, courseID)
+}

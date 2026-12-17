@@ -20,6 +20,7 @@ func TStudentCourseRoute(router fiber.Router, c *container.AppContainer) {
 	// Course Progress / Enrollment
 	app.Get("/enrollment", controllers.GetCourseProgress(c))
 	app.Get("/course-progress", controllers.GetCourseProgress(c))
+	app.Get("/course-report", controllers.GetCourseReport(c))
 
 	app.Get("/:id", controllers.GetTStudentCourseByID(c))
 	app.Post("/:id/enroll", controllers.EnrollCourse(c))

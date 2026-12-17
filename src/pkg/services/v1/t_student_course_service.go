@@ -30,6 +30,10 @@ type TStudentCourseService interface {
 		studentID int64,
 		courseID int64,
 	) (*dto.StudentCourseProgressResponse, error)
+	GetCourseReport(
+		studentID int64,
+		courseID int64,
+	) (*dto.CourseReportResponse, error)
 	GetDB() *gorm.DB
 }
 
@@ -41,6 +45,10 @@ type tStudentCourseService struct {
 	badgeRepo           sql.MBadgeSettingsRepository
 	lessonRepo          sql.MLessonRepository
 	userRepo            sql.UserRepository
+	courseRepo          sql.MCourseRepository
+	codeAnswerRepo      sql.TCodeAnswerRepository
+	essayAnswerRepo     sql.TEssayAnswerRepository
+	essayQuestionRepo   sql.EssayQuestionRepository
 	tx                  *gorm.DB
 }
 
@@ -51,6 +59,10 @@ func NewTStudentCourseService(
 	badgeRepo sql.MBadgeSettingsRepository,
 	lessonRepo sql.MLessonRepository,
 	userRepo sql.UserRepository,
+	courseRepo sql.MCourseRepository,
+	codeAnswerRepo sql.TCodeAnswerRepository,
+	essayAnswerRepo sql.TEssayAnswerRepository,
+	essayQuestionRepo sql.EssayQuestionRepository,
 ) TStudentCourseService {
 
 	return &tStudentCourseService{
@@ -61,6 +73,10 @@ func NewTStudentCourseService(
 		badgeRepo:           badgeRepo,
 		lessonRepo:          lessonRepo,
 		userRepo:            userRepo,
+		courseRepo:          courseRepo,
+		codeAnswerRepo:      codeAnswerRepo,
+		essayAnswerRepo:     essayAnswerRepo,
+		essayQuestionRepo:   essayQuestionRepo,
 	}
 }
 
@@ -73,6 +89,10 @@ func (s *tStudentCourseService) WithTx(tx *gorm.DB) TStudentCourseService {
 		badgeRepo:           s.badgeRepo.WithTx(tx),
 		lessonRepo:          s.lessonRepo.WithTx(tx),
 		userRepo:            s.userRepo.WithTx(tx),
+		courseRepo:          s.courseRepo.WithTx(tx),
+		codeAnswerRepo:      s.codeAnswerRepo.WithTx(tx),
+		essayAnswerRepo:     s.essayAnswerRepo.WithTx(tx),
+		essayQuestionRepo:   s.essayQuestionRepo.WithTx(tx),
 		tx:                  tx,
 	}
 }
@@ -383,4 +403,209 @@ func (s *tStudentCourseService) GetCourseProgress(
 		UpdatedAt:  enrollment.UpdatedAt,
 		Badge:      badgeResponse,
 	}, nil
+}
+
+func (s *tStudentCourseService) GetCourseReport(
+	studentID int64,
+	courseID int64,
+) (*dto.CourseReportResponse, error) {
+	course, err := s.courseRepo.FindMCourseByID(courseID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, gorm_err.TranslateGormError(err)
+	}
+
+	enrollment, err := s.repo.FindByUserIDAndCourseID(studentID, courseID)
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, gorm_err.TranslateGormError(err)
+	}
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		enrollment = nil
+	}
+
+	var badge *models.MBadgeSettings
+	if enrollment != nil {
+		badge = enrollment.Badge
+		if badge == nil {
+			foundBadge, badgeErr := s.badgeRepo.FindMBadgeByScore(enrollment.TotalScore)
+			if badgeErr != nil && !errors.Is(badgeErr, gorm.ErrRecordNotFound) {
+				return nil, gorm_err.TranslateGormError(badgeErr)
+			}
+			if badgeErr == nil {
+				badge = foundBadge
+			}
+		}
+	}
+
+	subLessons, err := s.subLessonRepo.FindActiveSubLessonsByCourseID(courseID)
+	if err != nil {
+		return nil, gorm_err.TranslateGormError(err)
+	}
+
+	progressList, err := s.studentProgressRepo.FindByUserAndCourse(studentID, courseID)
+	if err != nil {
+		return nil, gorm_err.TranslateGormError(err)
+	}
+
+	codeAnswers, err := s.codeAnswerRepo.FindTCodeAnswersByUserID(studentID)
+	if err != nil {
+		return nil, gorm_err.TranslateGormError(err)
+	}
+
+	essayAnswers, err := s.essayAnswerRepo.FindTEssayAnswersByUserID(studentID)
+	if err != nil {
+		return nil, gorm_err.TranslateGormError(err)
+	}
+
+	essayQuestions, err := s.essayQuestionRepo.FindActiveEssayQuestions()
+	if err != nil {
+		return nil, gorm_err.TranslateGormError(err)
+	}
+
+	reportData := make([]dto.CourseReportItemDto, 0, len(subLessons))
+	finishedTests := 0
+
+	for _, sl := range subLessons {
+		var matchingProgress *models.TStudentProgress
+		for i := range progressList {
+			if progressList[i].SubLessonID == sl.ID {
+				matchingProgress = &progressList[i]
+				break
+			}
+		}
+
+		var codeQuestion *models.CodeQuestion
+		if len(sl.CodeQuestions) > 0 {
+			codeQuestion = &sl.CodeQuestions[0]
+		}
+
+		var codeAnswer *models.TCodeAnswer
+		if codeQuestion != nil {
+			for i := range codeAnswers {
+				if codeAnswers[i].CodeQuestionID == codeQuestion.ID {
+					codeAnswer = &codeAnswers[i]
+					break
+				}
+			}
+		}
+
+		essayScore := 0
+		isPending := false
+		hasEssay := false
+
+		for _, eq := range essayQuestions {
+			matches := false
+			if eq.SubLessonID != 0 {
+				matches = eq.SubLessonID == sl.ID
+			} else if codeQuestion != nil {
+				matches = eq.CodeQuestionID == codeQuestion.ID
+			}
+			if !matches {
+				continue
+			}
+			hasEssay = true
+
+			var ea *models.TEssayAnswer
+			for i := range essayAnswers {
+				if essayAnswers[i].EssayQuestionID == eq.ID {
+					ea = &essayAnswers[i]
+					break
+				}
+			}
+			if ea == nil {
+				continue
+			}
+
+			essayScore += ea.KonteksPenjelasan + ea.Keruntutan + ea.Kebenaran
+			if !ea.IsApprovedByTeacher {
+				isPending = true
+			}
+		}
+
+		completed := matchingProgress != nil && matchingProgress.Status == "completed"
+		readScore := 0
+		if completed {
+			readScore = 10
+			finishedTests++
+		}
+		codingScore := 0
+		if codeAnswer != nil {
+			codingScore = codeAnswer.ExploringScore
+		}
+
+		status := "Pending"
+		if completed {
+			if hasEssay && isPending {
+				status = "Pending"
+			} else {
+				status = "Approve"
+			}
+		}
+
+		reportData = append(reportData, dto.CourseReportItemDto{
+			Sublesson: dto.CourseReportSubLessonDto{
+				ID:            sl.ID,
+				LessonID:      sl.LessonID,
+				Title:         sl.Title,
+				OrderPosition: sl.OrderPosition,
+				IsActive:      sl.IsActive,
+				CreatedAt:     sl.CreatedAt,
+				UpdatedAt:     sl.UpdatedAt,
+			},
+			ReadScore:   readScore,
+			CodingScore: codingScore,
+			EssayScore:  essayScore,
+			TotalScore:  readScore + codingScore + essayScore,
+			Status:      status,
+		})
+	}
+
+	totalTests := len(subLessons)
+	progressPercent := 0
+	if totalTests > 0 {
+		progressPercent = int(math.Round(float64(finishedTests) / float64(totalTests) * 100))
+	}
+
+	response := &dto.CourseReportResponse{
+		Course: &dto.CourseReportCourseDto{
+			ID:           course.ID,
+			CourseName:   course.CourseName,
+			Description:  course.Description,
+			ImgThumbnail: course.ImgThumbnail,
+			Published:    course.Published,
+			Isactive:     course.IsActive,
+		},
+		ReportData:      reportData,
+		FinishedTests:   finishedTests,
+		TotalTests:      totalTests,
+		ProgressPercent: progressPercent,
+	}
+
+	if enrollment != nil {
+		response.StudentCourse = &dto.CourseReportStudentCourseDto{
+			ID:         enrollment.ID,
+			StudentID:  enrollment.UserID,
+			CourseID:   enrollment.CourseID,
+			TotalScore: enrollment.TotalScore,
+			BadgeID:    enrollment.BadgeID,
+			IsActive:   enrollment.IsActive,
+		}
+	}
+
+	if badge != nil {
+		response.Badge = &dto.BadgeResponse{
+			ID:        badge.ID,
+			Name:      badge.Name,
+			Image:     badge.Image,
+			MinScore:  badge.MinScore,
+			MaxScore:  badge.MaxScore,
+			IsActive:  badge.IsActive,
+			CreatedAt: badge.CreatedAt,
+			UpdatedAt: badge.UpdatedAt,
+		}
+	}
+
+	return response, nil
 }

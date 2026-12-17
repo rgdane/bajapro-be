@@ -128,3 +128,50 @@ type BadgeResponse struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+type CourseReportSubLessonDto struct {
+	ID            int64     `json:"id"`
+	LessonID      int64     `json:"lesson_id"`
+	Title         string    `json:"title"`
+	OrderPosition int       `json:"order_position"`
+	IsActive      bool      `json:"isactive"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
+}
+
+type CourseReportItemDto struct {
+	Sublesson   CourseReportSubLessonDto `json:"sublesson"`
+	ReadScore   int                      `json:"readScore"`
+	CodingScore int                      `json:"codingScore"`
+	EssayScore  int                      `json:"essayScore"`
+	TotalScore  int                      `json:"totalScore"`
+	Status      string                   `json:"status"`
+}
+
+type CourseReportStudentCourseDto struct {
+	ID         int64 `json:"id"`
+	StudentID  int64 `json:"student_id"`
+	CourseID   int64 `json:"course_id"`
+	TotalScore int   `json:"total_score"`
+	BadgeID    int64 `json:"badge_id"`
+	IsActive   bool  `json:"isactive"`
+}
+
+type CourseReportCourseDto struct {
+	ID           int64  `json:"id"`
+	CourseName   string `json:"course_name"`
+	Description  string `json:"description"`
+	ImgThumbnail string `json:"img_thumbnail"`
+	Published    bool   `json:"published"`
+	Isactive     bool   `json:"isactive"`
+}
+
+type CourseReportResponse struct {
+	Course          *CourseReportCourseDto        `json:"course"`
+	StudentCourse   *CourseReportStudentCourseDto `json:"studentCourse"`
+	Badge           *BadgeResponse                `json:"badge"`
+	ReportData      []CourseReportItemDto         `json:"reportData"`
+	FinishedTests   int                           `json:"finishedTests"`
+	TotalTests      int                           `json:"totalTests"`
+	ProgressPercent int                           `json:"progressPercent"`
+}
+

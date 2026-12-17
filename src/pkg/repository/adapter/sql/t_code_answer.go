@@ -18,6 +18,7 @@ type TCodeAnswerRepository interface {
 	WithCursor(cursor int) TCodeAnswerRepository
 
 	FindTCodeAnswersByCodeQuestionID(codeQuestionID int64) ([]models.TCodeAnswer, error)
+	FindTCodeAnswersByUserID(userID int64) ([]models.TCodeAnswer, error)
 	CreateTCodeAnswer(data *models.TCodeAnswer) (*models.TCodeAnswer, error)
 	FindByUserIDAndCodeQuestionID(
 		userID int64,

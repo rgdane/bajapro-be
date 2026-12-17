@@ -180,3 +180,34 @@ func GetCourseProgress(cn *container.AppContainer) fiber.Handler {
 	}
 }
 
+func GetCourseReport(cn *container.AppContainer) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		studentID := c.Locals("user_id").(int64)
+
+		courseID, err := strconv.ParseInt(
+			c.Query("courseId"),
+			10,
+			64,
+		)
+		if err != nil || courseID <= 0 {
+			return presenters.ErrorResponseWithMessage(
+				c,
+				fiber.StatusBadRequest,
+				"Invalid course id",
+			)
+		}
+
+		result, err := cn.TStudentCourseHandler.
+			GetCourseReportHandler(studentID, courseID)
+		if err != nil {
+			return presenters.ErrorResponse(
+				c,
+				fiber.StatusInternalServerError,
+				err,
+			)
+		}
+
+		return presenters.SuccessResponse(c, result)
+	}
+}
+

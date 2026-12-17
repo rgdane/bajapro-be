@@ -173,6 +173,29 @@ func (repo *mSubLessonRepository) FindMSubLessonsByIDs(ids []int64) ([]*models.M
 	}).FindAllPtr()
 }
 
+func (repo *mSubLessonRepository) FindActiveSubLessonsByCourseID(courseID int64) ([]models.MSubLesson, error) {
+	var subLessons []models.MSubLesson
+
+	err := repo.db.
+		Where(
+			"isactive = ? AND lesson_id IN (?)",
+			true,
+			repo.db.Model(&models.MLesson{}).
+				Select("id").
+				Where("course_id = ?", courseID),
+		).
+		Order("lesson_id ASC, order_position ASC").
+		Preload("CodeQuestions", "isactive = ?", true).
+		Find(&subLessons).
+		Error
+
+	if err != nil {
+		return nil, err
+	}
+
+	return subLessons, nil
+}
+
 func (repo *mSubLessonRepository) CountActive() (int64, error) {
 	var count int64
 	err := repo.db.
