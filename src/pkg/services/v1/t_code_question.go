@@ -210,10 +210,30 @@ func (s *tCodeQuestionService) RunCodeTest(
 		return nil, fmt.Errorf("compiler service returned status %d", resp.StatusCode)
 	}
 
-	// Decode response Python
-	var result dto.CodeTestRunResponseDto
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+	// Decode response compiler (Django membungkus hasil di field "output")
+	var payload struct {
+		Output struct {
+			Java       string `json:"java"`
+			TestOutput string `json:"test_output"`
+			Point      int    `json:"point"`
+			CanSubmit  bool   `json:"can_submit"`
+		} `json:"output"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
 		return nil, err
+	}
+
+	result := &dto.CodeTestRunResponseDto{
+		Success:    true,
+		QuestionID: input.CodeQuestionID,
+		Result: dto.CodeTestResultDto{
+			Status:    "completed",
+			Output:    payload.Output.Java,
+			Message:   payload.Output.TestOutput,
+			Passed:    payload.Output.CanSubmit || payload.Output.Point > 0,
+			Point:     payload.Output.Point,
+			CanSubmit: payload.Output.CanSubmit,
+		},
 	}
 
 	// Cari jawaban user untuk soal ini
@@ -251,7 +271,7 @@ func (s *tCodeQuestionService) RunCodeTest(
 		}
 	}
 
-	return &result, nil
+	return result, nil
 }
 
 func (s *tCodeQuestionService) SubmitCodeTest(
@@ -268,7 +288,12 @@ func (s *tCodeQuestionService) SubmitCodeTest(
 		input.CodeQuestionID,
 	)
 
-	if err != nil {
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		codeAnswer = &models.TCodeAnswer{
+			UserID:         userID,
+			CodeQuestionID: input.CodeQuestionID,
+		}
+	} else if err != nil {
 		return nil, err
 	}
 
@@ -279,7 +304,11 @@ func (s *tCodeQuestionService) SubmitCodeTest(
 	codeAnswer.ExploringScore = input.Score
 	codeAnswer.IsCodeRight = input.Score >= 100
 
-	if _, err := s.tCodeAnswerRepository.UpdateTCodeAnswer(codeAnswer); err != nil {
+	if codeAnswer.ID == 0 {
+		if _, err := s.tCodeAnswerRepository.CreateTCodeAnswer(codeAnswer); err != nil {
+			return nil, err
+		}
+	} else if _, err := s.tCodeAnswerRepository.UpdateTCodeAnswer(codeAnswer); err != nil {
 		return nil, err
 	}
 
