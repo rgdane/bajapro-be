@@ -13,8 +13,8 @@ import (
 func MCourses(router fiber.Router, c *container.AppContainer) {
 	app := router.Group("courses", middleware.JWTMiddleware())
 	app.Get("/", controllers.GetMCourses(c))
-	app.Post("/", controllers.CreateMCourse(c))
+	app.Post("/", middleware.RequireRole("admin"), controllers.CreateMCourse(c))
 	app.Get("/:id", controllers.GetMCourseByID(c))
-	app.Put("/:id", controllers.UpdateMCourse(c))
-	app.Delete("/:id", controllers.DeleteMCourse(c))
+	app.Put("/:id", middleware.RequireRole("admin"), controllers.UpdateMCourse(c))
+	app.Delete("/:id", middleware.RequireRole("admin"), controllers.DeleteMCourse(c))
 }

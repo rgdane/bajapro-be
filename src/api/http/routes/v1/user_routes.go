@@ -4,22 +4,21 @@ package routes
 
 import (
 	"jk-api/api/http/controllers/v1"
-	// "jk-api/api/http/middleware"
+	"jk-api/api/http/middleware"
 	"jk-api/internal/container"
 
 	"github.com/gofiber/fiber/v2"
 )
 
 func UserRoutes(router fiber.Router, c *container.AppContainer) {
-	// app := router.Group("users", middleware.JWTMiddleware())
-	app := router.Group("users")
+	app := router.Group("users", middleware.JWTMiddleware())
 
-	app.Get("/", controllers.GetUsers(c))
-	app.Get("/:id", controllers.GetUserByID(c))
-	app.Post("/bulk-create", controllers.BulkCreateUsers(c))
-	app.Put("/bulk-update", controllers.BulkUpdateUsers(c))
-	app.Delete("/bulk-delete", controllers.BulkDeleteUsers(c))
-	app.Post("/", controllers.CreateUsers(c))
-	app.Put("/:id", controllers.UpdateUsers(c))
-	app.Delete("/:id", controllers.DeleteUsers(c))
+	app.Get("/", middleware.RequireRole("admin", "teacher"), controllers.GetUsers(c))
+	app.Get("/:id", middleware.RequireRole("admin", "teacher"), controllers.GetUserByID(c))
+	app.Post("/bulk-create", middleware.RequireRole("admin", "teacher"), controllers.BulkCreateUsers(c))
+	app.Put("/bulk-update", middleware.RequireRole("admin", "teacher"), controllers.BulkUpdateUsers(c))
+	app.Delete("/bulk-delete", middleware.RequireRole("admin", "teacher"), controllers.BulkDeleteUsers(c))
+	app.Post("/", middleware.RequireRole("admin", "teacher"), controllers.CreateUsers(c))
+	app.Put("/:id", middleware.RequireRole("admin", "teacher"), controllers.UpdateUsers(c))
+	app.Delete("/:id", middleware.RequireRole("admin", "teacher"), controllers.DeleteUsers(c))
 }

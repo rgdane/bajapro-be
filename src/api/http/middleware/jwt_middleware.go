@@ -54,6 +54,10 @@ func JWTMiddleware() fiber.Handler {
 			c.Locals("user_id", int64(userID))
 		}
 
+		if schoolID, ok := claims["school_id"].(float64); ok {
+			c.Locals("school_id", int64(schoolID))
+		}
+
 		c.Locals("name", claims["name"])
 		c.Locals("role", claims["role"])
 

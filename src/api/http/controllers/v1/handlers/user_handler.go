@@ -97,6 +97,12 @@ func (h *UserHandler) GetAllUsersHandler(filter dto.UserFilterDto) ([]models.Use
 	if filter.Role != "" {
 		db = db.Where("role = ?", filter.Role)
 	}
+	if filter.SchoolID != nil {
+		db = db.Where("school_id = ?", *filter.SchoolID)
+	}
+	if filter.ClassID != nil {
+		db = db.Where("class_id = ?", *filter.ClassID)
+	}
 	if filter.Name != "" {
 		db = db.Where("name ILIKE ?", "%"+filter.Name+"%")
 	}

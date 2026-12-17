@@ -219,6 +219,12 @@ func (s *userService) GetAllUsers(filter dto.UserFilterDto) ([]models.User, erro
 	if filter.Role != "" {
 		repo = repo.WithWhere("users.role = ?", filter.Role)
 	}
+	if filter.SchoolID != nil {
+		repo = repo.WithWhere("users.school_id = ?", *filter.SchoolID)
+	}
+	if filter.ClassID != nil {
+		repo = repo.WithWhere("users.class_id = ?", *filter.ClassID)
+	}
 
 	if filter.Preload {
 		repo = repo.WithPreloads("HasClass", "School")
