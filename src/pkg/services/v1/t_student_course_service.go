@@ -34,6 +34,11 @@ type TStudentCourseService interface {
 		studentID int64,
 		courseID int64,
 	) (*dto.CourseReportResponse, error)
+	GetSubLessonReport(
+		studentID int64,
+		courseID int64,
+		subLessonID int64,
+	) (*dto.SubLessonReportResponse, error)
 	GetDB() *gorm.DB
 }
 
@@ -49,6 +54,8 @@ type tStudentCourseService struct {
 	codeAnswerRepo      sql.TCodeAnswerRepository
 	essayAnswerRepo     sql.TEssayAnswerRepository
 	essayQuestionRepo   sql.EssayQuestionRepository
+	codeQuestionRepo    sql.TCodeQuestionRepository
+	codeHistoryLogRepo  sql.TCodeHistoryLogRepository
 	tx                  *gorm.DB
 }
 
@@ -63,6 +70,8 @@ func NewTStudentCourseService(
 	codeAnswerRepo sql.TCodeAnswerRepository,
 	essayAnswerRepo sql.TEssayAnswerRepository,
 	essayQuestionRepo sql.EssayQuestionRepository,
+	codeQuestionRepo sql.TCodeQuestionRepository,
+	codeHistoryLogRepo sql.TCodeHistoryLogRepository,
 ) TStudentCourseService {
 
 	return &tStudentCourseService{
@@ -77,6 +86,8 @@ func NewTStudentCourseService(
 		codeAnswerRepo:      codeAnswerRepo,
 		essayAnswerRepo:     essayAnswerRepo,
 		essayQuestionRepo:   essayQuestionRepo,
+		codeQuestionRepo:    codeQuestionRepo,
+		codeHistoryLogRepo:  codeHistoryLogRepo,
 	}
 }
 
@@ -93,6 +104,8 @@ func (s *tStudentCourseService) WithTx(tx *gorm.DB) TStudentCourseService {
 		codeAnswerRepo:      s.codeAnswerRepo.WithTx(tx),
 		essayAnswerRepo:     s.essayAnswerRepo.WithTx(tx),
 		essayQuestionRepo:   s.essayQuestionRepo.WithTx(tx),
+		codeQuestionRepo:    s.codeQuestionRepo.WithTx(tx),
+		codeHistoryLogRepo:  s.codeHistoryLogRepo.WithTx(tx),
 		tx:                  tx,
 	}
 }
@@ -608,4 +621,221 @@ func (s *tStudentCourseService) GetCourseReport(
 	}
 
 	return response, nil
+}
+
+func (s *tStudentCourseService) GetSubLessonReport(
+	studentID int64,
+	courseID int64,
+	subLessonID int64,
+) (*dto.SubLessonReportResponse, error) {
+	course, err := s.courseRepo.FindMCourseByID(courseID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, gorm_err.TranslateGormError(err)
+	}
+
+	subLesson, err := s.subLessonRepo.FindMSubLessonByID(subLessonID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, gorm_err.TranslateGormError(err)
+	}
+
+	user, err := s.userRepo.FindUserByID(studentID)
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, gorm_err.TranslateGormError(err)
+	}
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		user = nil
+	}
+
+	progressList, err := s.studentProgressRepo.FindByUserAndCourse(studentID, courseID)
+	if err != nil {
+		return nil, gorm_err.TranslateGormError(err)
+	}
+	var progress *models.TStudentProgress
+	for i := range progressList {
+		if progressList[i].SubLessonID == subLessonID {
+			progress = &progressList[i]
+			break
+		}
+	}
+
+	codeQuestions, err := s.codeQuestionRepo.FindTCodeQuestionsBySubLessonID(subLessonID)
+	if err != nil {
+		return nil, gorm_err.TranslateGormError(err)
+	}
+	var codeQuestion *models.CodeQuestion
+	if len(codeQuestions) > 0 {
+		codeQuestion = &codeQuestions[0]
+	}
+
+	var codeAnswer *models.TCodeAnswer
+	var codeLogs []models.TCodeHistoryLogs
+	if codeQuestion != nil {
+		codeAnswer, err = s.codeAnswerRepo.FindByUserIDAndCodeQuestionID(studentID, codeQuestion.ID)
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, gorm_err.TranslateGormError(err)
+		}
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			codeAnswer = nil
+		}
+
+		codeLogs, err = s.codeHistoryLogRepo.FindByUserIDAndCodeQuestionID(studentID, codeQuestion.ID)
+		if err != nil {
+			return nil, gorm_err.TranslateGormError(err)
+		}
+	}
+
+	essayQuestions, err := s.essayQuestionRepo.FindActiveEssayQuestions()
+	if err != nil {
+		return nil, gorm_err.TranslateGormError(err)
+	}
+
+	essayAnswers, err := s.essayAnswerRepo.FindTEssayAnswersByUserID(studentID)
+	if err != nil {
+		return nil, gorm_err.TranslateGormError(err)
+	}
+
+	essayDetails := make([]dto.SubLessonReportEssayDetailDto, 0)
+	essayScore := 0
+	hasEssay := false
+	isPending := false
+
+	for _, eq := range essayQuestions {
+		matches := false
+		if eq.SubLessonID != 0 {
+			matches = eq.SubLessonID == subLessonID
+		} else if codeQuestion != nil {
+			matches = eq.CodeQuestionID == codeQuestion.ID
+		}
+		if !matches {
+			continue
+		}
+		hasEssay = true
+
+		var ea *models.TEssayAnswer
+		for i := range essayAnswers {
+			if essayAnswers[i].EssayQuestionID == eq.ID {
+				ea = &essayAnswers[i]
+				break
+			}
+		}
+
+		score := 0
+		var answerDto *dto.SubLessonReportEssayAnswerDto
+		if ea != nil {
+			score = ea.KonteksPenjelasan + ea.Keruntutan + ea.Kebenaran
+			if !ea.IsApprovedByTeacher {
+				isPending = true
+			}
+			answerDto = &dto.SubLessonReportEssayAnswerDto{
+				ID:                  ea.ID,
+				UserID:              ea.UserID,
+				EssayQuestionID:     ea.EssayQuestionID,
+				Answer:              ea.Answer,
+				KonteksPenjelasan:   ea.KonteksPenjelasan,
+				Keruntutan:          ea.Keruntutan,
+				Kebenaran:           ea.Kebenaran,
+				TeacherNotes:        ea.TeacherNotes,
+				IsApprovedByTeacher: ea.IsApprovedByTeacher,
+				IsActive:            true,
+			}
+		}
+
+		essayScore += score
+		answerKey := eq.Answer
+		essayDetails = append(essayDetails, dto.SubLessonReportEssayDetailDto{
+			Question: dto.SubLessonReportEssayQuestionDto{
+				ID:             eq.ID,
+				SubLessonID:    eq.SubLessonID,
+				CodeQuestionID: eq.CodeQuestionID,
+				EssayQuestion:  eq.EssayQuestion,
+				AnswerKey:      answerKey,
+				IsActive:       eq.IsActive,
+			},
+			Answer: answerDto,
+			Score:  score,
+		})
+	}
+
+	readScore := 0
+	completed := progress != nil && progress.Status == "completed"
+	if completed {
+		readScore = 10
+	}
+
+	codingScore := 0
+	if codeAnswer != nil {
+		codingScore = codeAnswer.ExploringScore
+	}
+
+	status := "Pending"
+	if completed {
+		if hasEssay && isPending {
+			status = "Pending"
+		} else {
+			status = "Approve"
+		}
+	}
+
+	resp := &dto.SubLessonReportResponse{
+		Course: &dto.SubLessonReportCourseDto{
+			ID:           course.ID,
+			CourseName:   course.CourseName,
+			Description:  course.Description,
+			ImgThumbnail: course.ImgThumbnail,
+		},
+		Sublesson: &dto.SubLessonReportSubLessonDto{
+			ID:       subLesson.ID,
+			LessonID: subLesson.LessonID,
+			Title:    subLesson.Title,
+		},
+		Status:       status,
+		ReadScore:    readScore,
+		CodingScore:  codingScore,
+		EssayScore:   essayScore,
+		TotalScore:   readScore + codingScore + essayScore,
+		EssayDetails: essayDetails,
+		CodeLogs:     []dto.SubLessonReportCodeLogDto{},
+	}
+
+	if progress != nil {
+		resp.Progress = &dto.SubLessonReportProgressDto{ID: progress.ID, Status: progress.Status}
+	}
+	if codeQuestion != nil {
+		resp.CodeQuestion = &dto.SubLessonReportCodeQuestionDto{
+			ID:           codeQuestion.ID,
+			CodeQuestion: codeQuestion.CodeQuestion,
+			Hint:         codeQuestion.Hint,
+		}
+	}
+	if codeAnswer != nil {
+		resp.CodeAnswer = &dto.SubLessonReportCodeAnswerDto{
+			ID:             codeAnswer.ID,
+			IsCodeRight:    codeAnswer.IsCodeRight,
+			ExploringScore: codeAnswer.ExploringScore,
+			Answer:         "",
+		}
+	}
+	for _, log := range codeLogs {
+		resp.CodeLogs = append(resp.CodeLogs, dto.SubLessonReportCodeLogDto{
+			ID:        log.ID,
+			Message:   log.Message,
+			TimeCount: log.TimeCount,
+			IsError:   log.IsError,
+		})
+	}
+	if user != nil {
+		resp.User = &dto.SubLessonReportUserDto{
+			ID:      user.ID,
+			ClassID: user.ClassID,
+			Name:    user.Name,
+		}
+	}
+
+	return resp, nil
 }
