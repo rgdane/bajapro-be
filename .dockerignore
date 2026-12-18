@@ -1,1 +1,9 @@
+.git
+src/.env
+src/.env.*
+src/uploads
+src/tmp
+src/server
+src/server.exe
+src/opencode
 src/internal/config/service_account.json

@@ -1,0 +1,57 @@
+name: CI/CD Backend
+
+on:
+  push:
+    branches: [dev-dane]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: src/go.mod
+      - run: go mod tidy
+      - run: go build ./...
+
+  deploy:
+    needs: ci
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy via SSH (jump host)
+        uses: appleboy/ssh-action@v1
+        with:
+          # Target (server dalam) — diakses lewat bastion
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          password: ${{ secrets.SSH_PASSWORD }}
+          port: ${{ secrets.SSH_PORT || 22 }}
+          # Bastion / jump host (publik)
+          proxy_host: ${{ secrets.SSH_PROXY_HOST }}
+          proxy_username: ${{ secrets.SSH_PROXY_USER }}
+          proxy_password: ${{ secrets.SSH_PROXY_PASSWORD }}
+          proxy_port: ${{ secrets.SSH_PROXY_PORT || 22 }}
+          command_timeout: 20m
+          script_stop: true
+          script: |
+            cd "${{ secrets.DEPLOY_PATH }}/bajapro-be"
+            git fetch origin dev-dane
+            git reset --hard origin/dev-dane
+            docker network inspect bajapro >/dev/null 2>&1 || docker network create bajapro
+            docker compose up -d --build backend
+            sleep 5
+            test "$(docker inspect -f '{{.State.Running}}' bajapro-backend)" = "true"
+            docker image prune -f
