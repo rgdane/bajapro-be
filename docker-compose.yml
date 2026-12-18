@@ -18,7 +18,7 @@
 services:
   db:
     image: postgres:16-alpine
-    container_name: bajapro-db
+    container_name: bajapro-db-v3
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-bajapro}
@@ -37,7 +37,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: bajapro-backend
+    container_name: bajapro-backend-v3
     restart: unless-stopped
     depends_on:
       db:
@@ -65,7 +65,7 @@ services:
 
   piston:
     image: ghcr.io/engineer-man/piston
-    container_name: bajapro-piston
+    container_name: bajapro-piston-v3
     restart: unless-stopped
     privileged: true
     volumes:

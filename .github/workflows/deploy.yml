@@ -69,5 +69,5 @@ jobs:
             docker network inspect bajapro >/dev/null 2>&1 || docker network create bajapro
             docker compose up -d --build backend
             sleep 5
-            test "$(docker inspect -f '{{.State.Running}}' bajapro-backend)" = "true"
+            test "$(docker inspect -f '{{.State.Running}}' bajapro-backend-v3)" = "true"
             docker image prune -f
