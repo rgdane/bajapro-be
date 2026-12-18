@@ -13,3 +13,5 @@ js-script
 src/vendor
 go.sum
 *.sqlsrc/uploads
+.env
+!.env.example
