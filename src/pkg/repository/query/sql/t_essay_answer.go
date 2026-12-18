@@ -1,4 +1,4 @@
-package sql
+﻿package sql
 
 import (
 	"jk-api/internal/config"
@@ -24,8 +24,6 @@ type tEssayAnswerRepository struct {
 func NewTEssayAnswerRepository() adapter.TEssayAnswerRepository {
 	return &tEssayAnswerRepository{db: config.DB}
 }
-
-// --- 🔁 Chainable Configs ---
 
 func (repo *tEssayAnswerRepository) clone() *tEssayAnswerRepository {
 	clone := *repo
@@ -88,8 +86,6 @@ func (repo *tEssayAnswerRepository) WithCursor(cursor int) adapter.TEssayAnswerR
 	return clone
 }
 
-// --- 🔧 Query Builder Helper ---
-
 func (repo *tEssayAnswerRepository) getQueryBuilder() *builder.QueryBuilder[models.TEssayAnswer] {
 	qb := builder.NewQueryBuilder[models.TEssayAnswer](repo.db).
 		WithPreloads(repo.preloads...).
@@ -110,8 +106,6 @@ func (repo *tEssayAnswerRepository) getQueryBuilder() *builder.QueryBuilder[mode
 	return qb
 }
 
-// --- 🔧 CRUD Methods ---
-
 func (repo *tEssayAnswerRepository) CreateTEssayAnswer(data *models.TEssayAnswer) (*models.TEssayAnswer, error) {
 	if err := repo.getQueryBuilder().Create(data); err != nil {
 		return nil, err
@@ -122,14 +116,19 @@ func (repo *tEssayAnswerRepository) CreateTEssayAnswer(data *models.TEssayAnswer
 func (repo *tEssayAnswerRepository) UpdateTEssayAnswerByID(
 	data *models.TEssayAnswer,
 ) (*models.TEssayAnswer, error) {
-
 	if err := repo.getQueryBuilder().Save(data); err != nil {
 		return nil, err
 	}
-
 	return data, nil
 }
 
+func (repo *tEssayAnswerRepository) FindTEssayAnswerByID(id int64) (*models.TEssayAnswer, error) {
+	return repo.getQueryBuilder().
+		WithWhere(func(db *gorm.DB) *gorm.DB {
+			return db.Where("id = ?", id)
+		}).
+		FindOne()
+}
 
 func (repo *tEssayAnswerRepository) FindTEssayAnswersByEssayQuestionIDAndUserID(essayQuestionID, userID int64) (*models.TEssayAnswer, error) {
 	return repo.getQueryBuilder().
