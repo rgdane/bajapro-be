@@ -3,6 +3,7 @@ package handlers
 import (
 	"jk-api/api/http/controllers/v1/dto"
 	"jk-api/api/http/controllers/v1/mapper"
+	"jk-api/internal/database/models"
 	"jk-api/pkg/services/v1"
 )
 
@@ -75,4 +76,32 @@ func (h *TEssayAnswerHandler) GetTEssayAnswersByEssayQuestionIDAndUserIDHandler(
 	}
 
 	return mapper.TEssayAnswerModelToResponseDto(data)
+}
+func (h *TEssayAnswerHandler) UpdateOwnTEssayAnswerHandler(
+	id int64,
+	userID int64,
+	input *dto.TEssayAnswerUpdateDto,
+) (*models.TEssayAnswer, error) {
+	tx := h.Service.GetDB().Begin()
+	if tx.Error != nil {
+		return nil, tx.Error
+	}
+	txService := h.Service.WithTx(tx)
+	defer func() {
+		if r := recover(); r != nil {
+			tx.Rollback()
+		}
+	}()
+
+	data, err := txService.UpdateOwnEssayAnswer(id, userID, input.Answer)
+	if err != nil {
+		tx.Rollback()
+		return nil, err
+	}
+
+	if err := tx.Commit().Error; err != nil {
+		return nil, err
+	}
+
+	return data, nil
 }

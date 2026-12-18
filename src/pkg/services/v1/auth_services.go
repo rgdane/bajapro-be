@@ -320,6 +320,9 @@ func (s *authService) GenerateAccessToken(user *models.User) (string, error) {
 		"role":    string(user.Role),
 		"exp":     time.Now().Add(7 * 24 * time.Hour).Unix(),
 	}
+	if user.SchoolID != nil {
+		claims["school_id"] = *user.SchoolID
+	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	return token.SignedString([]byte(os.Getenv("JWT_SECRET")))

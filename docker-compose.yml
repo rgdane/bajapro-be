@@ -1,8 +1,11 @@
-# BAJAPRO — stack produksi.
+﻿# BAJAPRO â€” stack backend (repo terpisah dari frontend).
 #
-# Struktur clone di server (dua repo bersebelahan):
+# Struktur clone di server:
 #   <dir>/bajapro-be/
-#   <dir>/bajapro-fe-revamp/
+#
+# Frontend ada di repo `bajapro-fe-revamp` dengan compose sendiri.
+# Jaringan `bajapro` dipakai bersama frontend; buat sekali:
+#   docker network create bajapro
 #
 # Jalankan dari dalam `bajapro-be`:
 #   cp .env.example .env   # lalu isi nilainya
@@ -34,8 +37,6 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      args:
-        ENV: production
     container_name: bajapro-backend
     restart: unless-stopped
     depends_on:
@@ -52,27 +53,14 @@ services:
       DB_SSLMODE: disable
       JWT_SECRET: ${JWT_SECRET:-ubah-secret-ini}
       PISTON_URL: http://piston:2000
+      # Service online-compiler (repo terpisah) join network bajapro yang sama
+      COMPILER_URL: ${COMPILER_URL:-http://compiler:8000}
       UPLOAD_DIR: /app/uploads
     volumes:
       # Gambar upload harus persisten lintas rebuild container.
       - uploads_data:/app/uploads
     ports:
       - "8080:8080"
-    networks: [bajapro]
-
-  frontend:
-    build:
-      context: ../bajapro-fe-revamp
-      dockerfile: Dockerfile
-    container_name: bajapro-frontend
-    restart: unless-stopped
-    depends_on:
-      - backend
-    environment:
-      # Server-only (dibaca runtime oleh route handler/proxy di jaringan compose).
-      BACKEND_BASE_URL: http://backend:8080/api/v1
-    ports:
-      - "3000:3000"
     networks: [bajapro]
 
   piston:
@@ -93,4 +81,4 @@ volumes:
 
 networks:
   bajapro:
-    driver: bridge
+    external: true

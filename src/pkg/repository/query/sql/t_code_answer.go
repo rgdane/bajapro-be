@@ -129,6 +129,14 @@ func (repo *tCodeAnswerRepository) FindTCodeAnswersByCodeQuestionID(codeQuestion
 		FindAll()
 }
 
+func (repo *tCodeAnswerRepository) FindTCodeAnswersByUserID(userID int64) ([]models.TCodeAnswer, error) {
+	return repo.getQueryBuilder().
+		WithWhere(func(db *gorm.DB) *gorm.DB {
+			return db.Where("user_id = ?", userID)
+		}).
+		FindAll()
+}
+
 func (repo *tCodeAnswerRepository) FindByUserIDAndCodeQuestionID(
 	userID int64,
 	codeQuestionID int64,

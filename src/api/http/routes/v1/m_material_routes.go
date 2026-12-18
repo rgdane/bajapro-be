@@ -30,20 +30,23 @@ func MMaterialRoutes(
 
 	app.Post(
 		"/bulk-create",
+		middleware.RequireRole("admin"),
 		controllers.BulkCreateMMaterials(c),
 	)
 	app.Put(
 		"/bulk-update",
+		middleware.RequireRole("admin"),
 		controllers.BulkUpdateMMaterials(c),
 	)
 	app.Delete(
 		"/bulk-delete",
+		middleware.RequireRole("admin"),
 		controllers.BulkDeleteMMaterials(c),
 	)
 
-	app.Post("/", controllers.CreateMMaterials(c))
-	app.Put("/:id", controllers.UpdateMMaterials(c))
-	app.Delete("/:id", controllers.DeleteMMaterials(c))
+	app.Post("/", middleware.RequireRole("admin"), controllers.CreateMMaterials(c))
+	app.Put("/:id", middleware.RequireRole("admin"), controllers.UpdateMMaterials(c))
+	app.Delete("/:id", middleware.RequireRole("admin"), controllers.DeleteMMaterials(c))
 
 	app.Post(
 		"/:id/read",

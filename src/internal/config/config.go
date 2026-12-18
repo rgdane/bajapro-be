@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/joho/godotenv"
 	"github.com/sirupsen/logrus"
@@ -60,7 +61,7 @@ func LoadConfig() error {
 		Neo4jPassword: getEnv("NEO4J_PASSWORD", "password"),
 
 		OmniChannelURI: getEnv("OMNI_CHANNEL_URI", "http://localhost:3000"),
-		CompilerURL:    getEnv("COMPILER_URL", "http://localhost:8000/"),
+		CompilerURL:    strings.TrimRight(getEnv("COMPILER_URL", "http://localhost:8000"), "/"),
 	}
 
 	return nil

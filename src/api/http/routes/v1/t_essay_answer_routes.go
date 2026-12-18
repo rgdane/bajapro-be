@@ -14,5 +14,6 @@ func TEssayAnswerRoute(router fiber.Router, c *container.AppContainer) {
 	app := router.Group("essay_answer", middleware.JWTMiddleware())
 	app.Get("/essay_questions/:essayQuestionID", controllers.GetTEssayAnswersByEssayQuestionIDAndUserID(c))
 	app.Post("/", controllers.CreateTEssayAnswer(c))
+	app.Patch("/:id", controllers.UpdateOwnTEssayAnswer(c))
 	
 }

@@ -33,6 +33,14 @@ func GetMClasses(cn *container.AppContainer) fiber.Handler {
 			TeacherID: teacherID,
 		}
 
+		scope, err := resolveScope(c, cn)
+		if err != nil {
+			return presenters.ErrorResponse(c, fiber.StatusForbidden, err)
+		}
+		if scope.isTeacher {
+			filter.SchoolID = scope.schoolPtr()
+		}
+
 		data, err := cn.MClassHandler.GetAllMClassesHandler(filter)
 		if err != nil {
 			return presenters.ErrorResponse(c, fiber.StatusInternalServerError, err)
@@ -56,6 +64,15 @@ func GetMClassByID(cn *container.AppContainer) fiber.Handler {
 		if err != nil {
 			return presenters.ErrorResponse(c, fiber.StatusInternalServerError, err)
 		}
+
+		scope, err := resolveScope(c, cn)
+		if err != nil {
+			return presenters.ErrorResponse(c, fiber.StatusForbidden, err)
+		}
+		if scope.isTeacher && data.SchoolID != scope.schoolID {
+			return presenters.ErrorResponseWithMessage(c, fiber.StatusForbidden, "Tidak berhak mengakses kelas dari sekolah lain")
+		}
+
 		return presenters.SuccessResponse(c, data)
 	}
 }
@@ -65,6 +82,14 @@ func CreateMClasses(cn *container.AppContainer) fiber.Handler {
 		var input dto.CreateMClassDto
 		if err := c.BodyParser(&input); err != nil {
 			return presenters.ErrorResponseWithMessage(c, fiber.StatusBadRequest, "Invalid request")
+		}
+
+		scope, err := resolveScope(c, cn)
+		if err != nil {
+			return presenters.ErrorResponse(c, fiber.StatusForbidden, err)
+		}
+		if scope.isTeacher {
+			input.SchoolID = scope.schoolID
 		}
 
 		result, err := cn.MClassHandler.CreateMClassHandler(&input)
@@ -87,6 +112,22 @@ func UpdateMClasses(cn *container.AppContainer) fiber.Handler {
 			return presenters.ErrorResponseWithMessage(c, fiber.StatusBadRequest, "Invalid input")
 		}
 
+		scope, err := resolveScope(c, cn)
+		if err != nil {
+			return presenters.ErrorResponse(c, fiber.StatusForbidden, err)
+		}
+		if scope.isTeacher {
+			existing, err := cn.MClassHandler.GetMClassByIDHandler(id, dto.MClassFilterDto{})
+			if err != nil {
+				return presenters.ErrorResponse(c, fiber.StatusInternalServerError, err)
+			}
+			if existing.SchoolID != scope.schoolID {
+				return presenters.ErrorResponseWithMessage(c, fiber.StatusForbidden, "Tidak berhak mengubah kelas dari sekolah lain")
+			}
+			schoolID := scope.schoolID
+			input.SchoolID = &schoolID
+		}
+
 		updated, err := cn.MClassHandler.UpdateMClassHandler(id, &input)
 		if err != nil {
 			return presenters.ErrorResponse(c, fiber.StatusInternalServerError, err)
@@ -100,6 +141,20 @@ func DeleteMClasses(cn *container.AppContainer) fiber.Handler {
 		id, err := strconv.ParseInt(c.Params("id"), 10, 64)
 		if err != nil {
 			return presenters.ErrorResponseWithMessage(c, fiber.StatusBadRequest, "Invalid ID")
+		}
+
+		scope, err := resolveScope(c, cn)
+		if err != nil {
+			return presenters.ErrorResponse(c, fiber.StatusForbidden, err)
+		}
+		if scope.isTeacher {
+			existing, err := cn.MClassHandler.GetMClassByIDHandler(id, dto.MClassFilterDto{})
+			if err != nil {
+				return presenters.ErrorResponse(c, fiber.StatusInternalServerError, err)
+			}
+			if existing.SchoolID != scope.schoolID {
+				return presenters.ErrorResponseWithMessage(c, fiber.StatusForbidden, "Tidak berhak menghapus kelas dari sekolah lain")
+			}
 		}
 
 		if err := cn.MClassHandler.DeleteMClassHandler(id); err != nil {

@@ -1,27 +1,26 @@
-# Stage 1: Build
 FROM golang:1.24-alpine AS builder
 
 WORKDIR /app
 
-ARG ENV=production
-
 COPY src/go.mod ./
+RUN go mod download
+
 COPY src/ ./
+RUN go mod tidy && CGO_ENABLED=0 GOOS=linux go build -o /app/server ./cmd/main.go
 
-COPY src/.env.${ENV} .env
-
-RUN go mod tidy && go mod download
-RUN go build -o server cmd/main.go
-
-# Stage 2: Run
-FROM alpine:latest
+FROM alpine:3.21
 
 WORKDIR /app
 
-COPY --from=builder /app/server .
-COPY --from=builder /app/.env .env
+RUN apk add --no-cache ca-certificates tzdata \
+    && addgroup -S app \
+    && adduser -S -G app app \
+    && mkdir -p /app/uploads \
+    && chown -R app:app /app
 
-RUN apk --no-cache add ca-certificates
+COPY --from=builder /app/server ./server
+
+USER app
 
 EXPOSE 8080
 

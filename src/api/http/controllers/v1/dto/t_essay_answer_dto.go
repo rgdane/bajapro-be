@@ -21,6 +21,10 @@ type TEssayAnswerResponseDto struct {
 	models.TEssayAnswer
 }
 
+type TEssayAnswerUpdateDto struct {
+	Answer string `json:"answer" validate:"required"`
+}
+
 type TEssayAnswerFilterDto struct {
 	Preload     bool
 	Sort        string

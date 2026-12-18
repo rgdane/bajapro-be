@@ -15,10 +15,10 @@ func MSubLessonRoutes(router fiber.Router, c *container.AppContainer) {
 
 	app.Get("/", controllers.GetMSubLessons(c))
 	app.Get("/:id", controllers.GetMSubLessonByID(c))
-	app.Post("/bulk-create", controllers.BulkCreateMSubLessons(c))
-	app.Put("/bulk-update", controllers.BulkUpdateMSubLessons(c))
-	app.Delete("/bulk-delete", controllers.BulkDeleteMSubLessons(c))
-	app.Post("/", controllers.CreateMSubLessons(c))
-	app.Put("/:id", controllers.UpdateMSubLessons(c))
-	app.Delete("/:id", controllers.DeleteMSubLessons(c))
+	app.Post("/bulk-create", middleware.RequireRole("admin"), controllers.BulkCreateMSubLessons(c))
+	app.Put("/bulk-update", middleware.RequireRole("admin"), controllers.BulkUpdateMSubLessons(c))
+	app.Delete("/bulk-delete", middleware.RequireRole("admin"), controllers.BulkDeleteMSubLessons(c))
+	app.Post("/", middleware.RequireRole("admin"), controllers.CreateMSubLessons(c))
+	app.Put("/:id", middleware.RequireRole("admin"), controllers.UpdateMSubLessons(c))
+	app.Delete("/:id", middleware.RequireRole("admin"), controllers.DeleteMSubLessons(c))
 }

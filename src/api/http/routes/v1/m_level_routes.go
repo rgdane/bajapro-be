@@ -13,8 +13,8 @@ import (
 func MLevelRoutes(router fiber.Router, c *container.AppContainer) {
 	app := router.Group("/levels", middleware.JWTMiddleware())
 	app.Get("/", controllers.GetMLevels(c))
-	app.Post("/", controllers.CreateMLevels(c))
+	app.Post("/", middleware.RequireRole("admin"), controllers.CreateMLevels(c))
 	app.Get("/:id", controllers.GetMLevelByID(c))
-	app.Put("/:id", controllers.UpdateMLevels(c))
-	app.Delete("/:id", controllers.DeleteMLevels(c))
+	app.Put("/:id", middleware.RequireRole("admin"), controllers.UpdateMLevels(c))
+	app.Delete("/:id", middleware.RequireRole("admin"), controllers.DeleteMLevels(c))
 }

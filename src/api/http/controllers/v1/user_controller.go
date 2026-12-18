@@ -34,6 +34,14 @@ func GetUsers(cn *container.AppContainer) fiber.Handler {
 			ShowDeleted: deleted,
 		}
 
+		scope, err := resolveScope(c, cn)
+		if err != nil {
+			return presenters.ErrorResponse(c, fiber.StatusForbidden, err)
+		}
+		if scope.isTeacher {
+			filter.SchoolID = scope.schoolPtr()
+		}
+
 		data, total, err := cn.UserHandler.GetAllUsersHandler(filter)
 		if err != nil {
 			return presenters.ErrorResponse(c, fiber.StatusInternalServerError, err)
@@ -57,6 +65,15 @@ func GetUserByID(cn *container.AppContainer) fiber.Handler {
 		if err != nil {
 			return presenters.ErrorResponse(c, fiber.StatusInternalServerError, err)
 		}
+
+		scope, err := resolveScope(c, cn)
+		if err != nil {
+			return presenters.ErrorResponse(c, fiber.StatusForbidden, err)
+		}
+		if scope.isTeacher && (data.SchoolID == nil || *data.SchoolID != scope.schoolID) {
+			return presenters.ErrorResponseWithMessage(c, fiber.StatusForbidden, "Tidak berhak mengakses user dari sekolah lain")
+		}
+
 		return presenters.SuccessResponse(c, data)
 	}
 }
@@ -66,6 +83,17 @@ func CreateUsers(cn *container.AppContainer) fiber.Handler {
 		var input dto.CreateUserDto
 		if err := c.BodyParser(&input); err != nil {
 			return presenters.ErrorResponseWithMessage(c, fiber.StatusBadRequest, "Invalid request")
+		}
+
+		scope, err := resolveScope(c, cn)
+		if err != nil {
+			return presenters.ErrorResponse(c, fiber.StatusForbidden, err)
+		}
+		if scope.isTeacher {
+			if !scope.allowUserRole(input.Role) {
+				return presenters.ErrorResponseWithMessage(c, fiber.StatusForbidden, "Teacher tidak boleh membuat user admin")
+			}
+			input.SchoolID = scope.schoolPtr()
 		}
 
 		result, err := cn.UserHandler.CreateUserHandler(&input)
@@ -88,6 +116,24 @@ func UpdateUsers(cn *container.AppContainer) fiber.Handler {
 			return presenters.ErrorResponseWithMessage(c, fiber.StatusBadRequest, "Invalid input")
 		}
 
+		scope, err := resolveScope(c, cn)
+		if err != nil {
+			return presenters.ErrorResponse(c, fiber.StatusForbidden, err)
+		}
+		if scope.isTeacher {
+			existing, err := cn.UserHandler.GetUserByIDHandler(id, dto.UserFilterDto{})
+			if err != nil {
+				return presenters.ErrorResponse(c, fiber.StatusInternalServerError, err)
+			}
+			if existing.SchoolID == nil || *existing.SchoolID != scope.schoolID {
+				return presenters.ErrorResponseWithMessage(c, fiber.StatusForbidden, "Tidak berhak mengubah user dari sekolah lain")
+			}
+			if input.Role != nil && !scope.allowUserRole(*input.Role) {
+				return presenters.ErrorResponseWithMessage(c, fiber.StatusForbidden, "Teacher tidak boleh menjadikan user admin")
+			}
+			input.SchoolID = scope.schoolPtr()
+		}
+
 		updated, err := cn.UserHandler.UpdateUserHandler(id, &input)
 		if err != nil {
 			return presenters.ErrorResponse(c, fiber.StatusInternalServerError, err)
@@ -102,6 +148,20 @@ func DeleteUsers(cn *container.AppContainer) fiber.Handler {
 		isPermanent := c.Query("isPermanent", "false") == "true"
 		if err != nil {
 			return presenters.ErrorResponseWithMessage(c, fiber.StatusBadRequest, "Invalid ID")
+		}
+
+		scope, err := resolveScope(c, cn)
+		if err != nil {
+			return presenters.ErrorResponse(c, fiber.StatusForbidden, err)
+		}
+		if scope.isTeacher {
+			existing, err := cn.UserHandler.GetUserByIDHandler(id, dto.UserFilterDto{})
+			if err != nil {
+				return presenters.ErrorResponse(c, fiber.StatusInternalServerError, err)
+			}
+			if existing.SchoolID == nil || *existing.SchoolID != scope.schoolID {
+				return presenters.ErrorResponseWithMessage(c, fiber.StatusForbidden, "Tidak berhak menghapus user dari sekolah lain")
+			}
 		}
 
 		if err := cn.UserHandler.DeleteUserHandler(id, isPermanent); err != nil {
@@ -121,6 +181,19 @@ func BulkCreateUsers(cn *container.AppContainer) fiber.Handler {
 			return presenters.ErrorResponseWithMessage(c, fiber.StatusBadRequest, "No data provided")
 		}
 
+		scope, err := resolveScope(c, cn)
+		if err != nil {
+			return presenters.ErrorResponse(c, fiber.StatusForbidden, err)
+		}
+		if scope.isTeacher {
+			for i := range input.Data {
+				if !scope.allowUserRole(input.Data[i].Role) {
+					return presenters.ErrorResponseWithMessage(c, fiber.StatusForbidden, "Teacher tidak boleh membuat user admin")
+				}
+				input.Data[i].SchoolID = scope.schoolPtr()
+			}
+		}
+
 		createdUsers, err := cn.UserHandler.BulkCreateHandler(&input)
 		if err != nil {
 			return presenters.ErrorResponse(c, fiber.StatusInternalServerError, err)
@@ -137,6 +210,22 @@ func BulkUpdateUsers(cn *container.AppContainer) fiber.Handler {
 		}
 
 		// Use the handler's bulk update which performs UpdateMany in one query
+		scope, err := resolveScope(c, cn)
+		if err != nil {
+			return presenters.ErrorResponse(c, fiber.StatusForbidden, err)
+		}
+		if scope.isTeacher {
+			if err := ensureUsersInSchool(cn, input.IDs, scope.schoolID); err != nil {
+				return presenters.ErrorResponse(c, fiber.StatusForbidden, err)
+			}
+			if input.Data != nil && input.Data.Role != nil && !scope.allowUserRole(*input.Data.Role) {
+				return presenters.ErrorResponseWithMessage(c, fiber.StatusForbidden, "Teacher tidak boleh menjadikan user admin")
+			}
+			if input.Data != nil {
+				input.Data.SchoolID = scope.schoolPtr()
+			}
+		}
+
 		updatedUsers, err := cn.UserHandler.BulkupdateHandler(&input)
 		if err != nil {
 			return presenters.ErrorResponseWithMessage(c, fiber.StatusInternalServerError, fmt.Sprintf("Failed to bulk update users: %v", err))
@@ -159,7 +248,17 @@ func BulkDeleteUsers(cn *container.AppContainer) fiber.Handler {
 			return presenters.ErrorResponseWithMessage(c, fiber.StatusBadRequest, "No user IDs provided")
 		}
 
-		err := cn.UserHandler.BulkdeleteHandler(&input, isPermanent)
+		scope, err := resolveScope(c, cn)
+		if err != nil {
+			return presenters.ErrorResponse(c, fiber.StatusForbidden, err)
+		}
+		if scope.isTeacher {
+			if err := ensureUsersInSchool(cn, input.IDs, scope.schoolID); err != nil {
+				return presenters.ErrorResponse(c, fiber.StatusForbidden, err)
+			}
+		}
+
+		err = cn.UserHandler.BulkdeleteHandler(&input, isPermanent)
 		if err != nil {
 			return presenters.ErrorResponse(c, fiber.StatusInternalServerError, err)
 		}

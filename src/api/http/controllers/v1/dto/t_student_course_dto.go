@@ -128,3 +128,138 @@ type BadgeResponse struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+type CourseReportSubLessonDto struct {
+	ID            int64     `json:"id"`
+	LessonID      int64     `json:"lesson_id"`
+	Title         string    `json:"title"`
+	OrderPosition int       `json:"order_position"`
+	IsActive      bool      `json:"isactive"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
+}
+
+type CourseReportItemDto struct {
+	Sublesson   CourseReportSubLessonDto `json:"sublesson"`
+	ReadScore   int                      `json:"readScore"`
+	CodingScore int                      `json:"codingScore"`
+	EssayScore  int                      `json:"essayScore"`
+	TotalScore  int                      `json:"totalScore"`
+	Status      string                   `json:"status"`
+}
+
+type CourseReportStudentCourseDto struct {
+	ID         int64 `json:"id"`
+	StudentID  int64 `json:"student_id"`
+	CourseID   int64 `json:"course_id"`
+	TotalScore int   `json:"total_score"`
+	BadgeID    int64 `json:"badge_id"`
+	IsActive   bool  `json:"isactive"`
+}
+
+type CourseReportCourseDto struct {
+	ID           int64  `json:"id"`
+	CourseName   string `json:"course_name"`
+	Description  string `json:"description"`
+	ImgThumbnail string `json:"img_thumbnail"`
+	Published    bool   `json:"published"`
+	Isactive     bool   `json:"isactive"`
+}
+
+type CourseReportResponse struct {
+	Course          *CourseReportCourseDto        `json:"course"`
+	StudentCourse   *CourseReportStudentCourseDto `json:"studentCourse"`
+	Badge           *BadgeResponse                `json:"badge"`
+	ReportData      []CourseReportItemDto         `json:"reportData"`
+	FinishedTests   int                           `json:"finishedTests"`
+	TotalTests      int                           `json:"totalTests"`
+	ProgressPercent int                           `json:"progressPercent"`
+}
+
+
+type SubLessonReportCourseDto struct {
+	ID           int64  `json:"id"`
+	CourseName   string `json:"course_name"`
+	Description  string `json:"description"`
+	ImgThumbnail string `json:"img_thumbnail"`
+}
+
+type SubLessonReportSubLessonDto struct {
+	ID       int64  `json:"id"`
+	LessonID int64  `json:"lesson_id"`
+	Title    string `json:"title"`
+}
+
+type SubLessonReportProgressDto struct {
+	ID     int64  `json:"id"`
+	Status string `json:"status"`
+}
+
+type SubLessonReportCodeQuestionDto struct {
+	ID           int64  `json:"id"`
+	CodeQuestion string `json:"code_question"`
+	Hint         string `json:"hint"`
+}
+
+type SubLessonReportCodeAnswerDto struct {
+	ID             int64  `json:"id"`
+	IsCodeRight    bool   `json:"is_code_right"`
+	ExploringScore int    `json:"exploring_score"`
+	Answer         string `json:"answer"`
+}
+
+type SubLessonReportCodeLogDto struct {
+	ID        int64  `json:"id"`
+	Message   string `json:"message"`
+	TimeCount int    `json:"time_count"`
+	IsError   bool   `json:"is_error"`
+}
+
+type SubLessonReportEssayQuestionDto struct {
+	ID             int64  `json:"id"`
+	SubLessonID    int64  `json:"sub_lesson_id"`
+	CodeQuestionID int64  `json:"code_question_id"`
+	EssayQuestion  string `json:"essay_question"`
+	AnswerKey      string `json:"answer_key"`
+	IsActive       bool   `json:"isactive"`
+}
+
+type SubLessonReportEssayAnswerDto struct {
+	ID                  int64  `json:"id"`
+	UserID              int64  `json:"user_id"`
+	EssayQuestionID     int64  `json:"essay_question_id"`
+	Answer              string `json:"answer"`
+	KonteksPenjelasan   int    `json:"konteks_penjelasan"`
+	Keruntutan          int    `json:"keruntutan"`
+	Kebenaran           int    `json:"kebenaran"`
+	TeacherNotes        string `json:"teacher_notes"`
+	IsApprovedByTeacher bool   `json:"is_approved_by_teacher"`
+	IsActive            bool   `json:"isactive"`
+}
+
+type SubLessonReportEssayDetailDto struct {
+	Question SubLessonReportEssayQuestionDto `json:"question"`
+	Answer   *SubLessonReportEssayAnswerDto  `json:"answer"`
+	Score    int                             `json:"score"`
+}
+
+type SubLessonReportUserDto struct {
+	ID      int64  `json:"id"`
+	ClassID *int64 `json:"class_id"`
+	Name    string `json:"name"`
+}
+
+type SubLessonReportResponse struct {
+	Course       *SubLessonReportCourseDto       `json:"course"`
+	Sublesson    *SubLessonReportSubLessonDto    `json:"sublesson"`
+	Progress     *SubLessonReportProgressDto     `json:"progress"`
+	Status       string                          `json:"status"`
+	ReadScore    int                             `json:"readScore"`
+	CodingScore  int                             `json:"codingScore"`
+	EssayScore   int                             `json:"essayScore"`
+	TotalScore   int                             `json:"totalScore"`
+	CodeQuestion *SubLessonReportCodeQuestionDto `json:"codeQuestion"`
+	CodeAnswer   *SubLessonReportCodeAnswerDto   `json:"codeAnswer"`
+	CodeLogs     []SubLessonReportCodeLogDto     `json:"codeLogs"`
+	EssayDetails []SubLessonReportEssayDetailDto `json:"essayDetails"`
+	User         *SubLessonReportUserDto         `json:"user"`
+}

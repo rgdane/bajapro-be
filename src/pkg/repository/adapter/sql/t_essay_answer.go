@@ -1,4 +1,4 @@
-package sql
+﻿package sql
 
 import (
 	"jk-api/internal/database/models"
@@ -18,6 +18,8 @@ type TEssayAnswerRepository interface {
 	WithCursor(cursor int) TEssayAnswerRepository
 
 	FindTEssayAnswersByEssayQuestionIDAndUserID(essayQuestionID, userID int64) (*models.TEssayAnswer, error)
+	FindTEssayAnswersByUserID(userID int64) ([]models.TEssayAnswer, error)
+	FindTEssayAnswerByID(id int64) (*models.TEssayAnswer, error)
 	CreateTEssayAnswer(data *models.TEssayAnswer) (*models.TEssayAnswer, error)
 	UpdateTEssayAnswerByID(data *models.TEssayAnswer) (*models.TEssayAnswer, error)
 }
