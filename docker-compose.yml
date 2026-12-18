@@ -60,7 +60,7 @@ services:
       # Gambar upload harus persisten lintas rebuild container.
       - uploads_data:/app/uploads
     ports:
-      - "8080:8080"
+      - "8083:8080"
     networks: [bajapro]
 
   piston:
@@ -71,7 +71,7 @@ services:
     volumes:
       - piston_data:/piston
     ports:
-      - "2000:2000"
+      - "2003:2000"
     networks: [bajapro]
 
 volumes:
