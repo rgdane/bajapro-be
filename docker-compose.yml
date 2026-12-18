@@ -52,10 +52,10 @@ services:
       DB_DATABASE: ${POSTGRES_DB:-bajapro}
       DB_SSLMODE: disable
       JWT_SECRET: ${JWT_SECRET:-ubah-secret-ini}
-      PISTON_URL: http://piston:2000
+      PISTON_URL: ${PISTON_URL:-http://piston:2000}
       # Service online-compiler (repo terpisah) join network bajapro yang sama
       COMPILER_URL: ${COMPILER_URL:-http://compiler:8000}
-      UPLOAD_DIR: /app/uploads
+      UPLOAD_DIR: ${UPLOAD_DIR:-/app/uploads}
     volumes:
       # Gambar upload harus persisten lintas rebuild container.
       - uploads_data:/app/uploads

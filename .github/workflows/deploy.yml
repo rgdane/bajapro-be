@@ -32,8 +32,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Deploy via SSH (jump host)
+        env:
+          POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          COMPILER_URL: ${{ secrets.COMPILER_URL }}
+          PISTON_URL: ${{ secrets.PISTON_URL }}
+          UPLOAD_DIR: ${{ secrets.UPLOAD_DIR }}
         uses: appleboy/ssh-action@v1.2.2
         with:
+          envs: POSTGRES_USER,POSTGRES_PASSWORD,POSTGRES_DB,JWT_SECRET,COMPILER_URL,PISTON_URL,UPLOAD_DIR
           # Target (server dalam) — diakses lewat bastion
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
@@ -65,6 +74,19 @@ jobs:
             echo "==> Pull main"
             git fetch origin main
             git checkout -f -B main origin/main
+
+            echo "==> Tulis .env dari GitHub Secrets"
+            umask 077
+            {
+              printf 'POSTGRES_USER=%s\n' "$POSTGRES_USER"
+              printf 'POSTGRES_PASSWORD=%s\n' "$POSTGRES_PASSWORD"
+              printf 'POSTGRES_DB=%s\n' "$POSTGRES_DB"
+              printf 'JWT_SECRET=%s\n' "$JWT_SECRET"
+              printf 'COMPILER_URL=%s\n' "$COMPILER_URL"
+              printf 'PISTON_URL=%s\n' "$PISTON_URL"
+              printf 'UPLOAD_DIR=%s\n' "$UPLOAD_DIR"
+            } > .env.tmp
+            mv .env.tmp .env
 
             docker network inspect bajapro >/dev/null 2>&1 || docker network create bajapro
             docker compose up -d --build backend
