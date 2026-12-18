@@ -2,7 +2,7 @@ name: CI/CD Backend
 
 on:
   push:
-    branches: [dev-dane]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Deploy via SSH (jump host)
-        uses: appleboy/ssh-action@v1
+        uses: appleboy/ssh-action@v1.2.2
         with:
           # Target (server dalam) — diakses lewat bastion
           host: ${{ secrets.SSH_HOST }}
@@ -45,11 +45,27 @@ jobs:
           proxy_password: ${{ secrets.SSH_PROXY_PASSWORD }}
           proxy_port: ${{ secrets.SSH_PROXY_PORT || 22 }}
           command_timeout: 20m
-          script_stop: true
           script: |
-            cd "${{ secrets.DEPLOY_PATH }}/bajapro-be"
-            git fetch origin dev-dane
-            git reset --hard origin/dev-dane
+            set -euo pipefail
+            REPO_DIR="${{ secrets.DEPLOY_PATH }}/bajapro-be"
+            REMOTE="git@github.com:rgdane/bajapro-be.git"
+
+            echo "==> Pastikan repo ada di $REPO_DIR"
+            mkdir -p "$REPO_DIR"
+            cd "$REPO_DIR"
+            if [ ! -d .git ]; then
+              git init
+            fi
+            if ! git remote get-url origin >/dev/null 2>&1; then
+              git remote add origin "$REMOTE"
+            else
+              git remote set-url origin "$REMOTE"
+            fi
+
+            echo "==> Pull main"
+            git fetch origin main
+            git checkout -f -B main origin/main
+
             docker network inspect bajapro >/dev/null 2>&1 || docker network create bajapro
             docker compose up -d --build backend
             sleep 5
