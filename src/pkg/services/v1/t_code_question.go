@@ -463,6 +463,7 @@ func (s *tCodeQuestionService) SubmitCodeTest(
 
 	progress := &models.TStudentProgress{
 		UserID:      userID,
+		CourseID:    input.CourseID,
 		SubLessonID: input.SubLessonID,
 		Status:      "completed",
 	}
