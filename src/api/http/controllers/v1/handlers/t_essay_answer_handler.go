@@ -21,42 +21,29 @@ func (h *TEssayAnswerHandler) CreateTEssayAnswerHandler(
 ) (*dto.TEssayAnswerResponseDto, error) {
 
 	db := h.Service.GetDB().Begin()
-	committed := false
-
-	defer func() {
-		if r := recover(); r != nil {
-			db.Rollback()
-			panic(r)
-		}
-
-		if !committed {
-			db.Rollback()
-		}
-	}()
+	if db.Error != nil {
+		return nil, db.Error
+	}
 
 	service := h.Service.WithTx(db)
+	var data *models.TEssayAnswer
 
-	payload, err := mapper.CreateTEssayAnswerDtoToModel(
-		input,
-		userID,
-	)
+	err := finishTx(func() error {
+		payload, err := mapper.CreateTEssayAnswerDtoToModel(input, userID)
+		if err != nil {
+			return err
+		}
+
+		data, err = service.CreateTEssayAnswer(payload, userID)
+		return err
+	}, func() error {
+		return db.Commit().Error
+	}, func() {
+		db.Rollback()
+	})
 	if err != nil {
 		return nil, err
 	}
-
-	data, err := service.CreateTEssayAnswer(
-		payload,
-		userID,
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	if err := db.Commit().Error; err != nil {
-		return nil, err
-	}
-
-	committed = true
 
 	return mapper.TEssayAnswerModelToResponseDto(data)
 }
@@ -81,27 +68,27 @@ func (h *TEssayAnswerHandler) UpdateOwnTEssayAnswerHandler(
 	id int64,
 	userID int64,
 	input *dto.TEssayAnswerUpdateDto,
-) (*models.TEssayAnswer, error) {
+) (*dto.TEssayAnswerResponseDto, error) {
 	tx := h.Service.GetDB().Begin()
 	if tx.Error != nil {
 		return nil, tx.Error
 	}
+
 	txService := h.Service.WithTx(tx)
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
-		}
-	}()
+	var data *models.TEssayAnswer
 
-	data, err := txService.UpdateOwnEssayAnswer(id, userID, input.Answer)
-	if err != nil {
+	err := finishTx(func() error {
+		var err error
+		data, err = txService.UpdateOwnEssayAnswer(id, userID, input.Answer)
+		return err
+	}, func() error {
+		return tx.Commit().Error
+	}, func() {
 		tx.Rollback()
+	})
+	if err != nil {
 		return nil, err
 	}
 
-	if err := tx.Commit().Error; err != nil {
-		return nil, err
-	}
-
-	return data, nil
+	return mapper.TEssayAnswerModelToResponseDto(data)
 }
