@@ -6,6 +6,7 @@ import (
 	"jk-api/api/http/controllers/v1/mapper"
 	"jk-api/internal/config"
 	"jk-api/internal/database/models"
+	"jk-api/internal/errors/domain_err"
 	"jk-api/internal/errors/gorm_err"
 	"jk-api/pkg/repository/adapter/sql"
 	"math"
@@ -644,6 +645,22 @@ func (s *tStudentCourseService) GetSubLessonReport(
 		return nil, gorm_err.TranslateGormError(err)
 	}
 
+	lesson, err := s.lessonRepo.FindMLessonByID(subLesson.LessonID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, gorm_err.TranslateGormError(err)
+	}
+
+	_, err = s.studentCourseRepo.FindByUserIDAndCourseID(studentID, courseID)
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, gorm_err.TranslateGormError(err)
+	}
+	if !canViewSubLessonReport(lesson.CourseID, courseID, err == nil) {
+		return nil, domain_err.ErrAksesDitolak
+	}
+
 	user, err := s.userRepo.FindUserByID(studentID)
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, gorm_err.TranslateGormError(err)
@@ -695,6 +712,16 @@ func (s *tStudentCourseService) GetSubLessonReport(
 		return nil, gorm_err.TranslateGormError(err)
 	}
 
+	codeQuestionID := int64(0)
+	if codeQuestion != nil {
+		codeQuestionID = codeQuestion.ID
+	}
+	essayQuestions = filterActiveEssayQuestionsForSubLesson(
+		essayQuestions,
+		subLessonID,
+		codeQuestionID,
+	)
+
 	essayAnswers, err := s.essayAnswerRepo.FindTEssayAnswersByUserID(studentID)
 	if err != nil {
 		return nil, gorm_err.TranslateGormError(err)
@@ -706,15 +733,6 @@ func (s *tStudentCourseService) GetSubLessonReport(
 	isPending := false
 
 	for _, eq := range essayQuestions {
-		matches := false
-		if eq.SubLessonID != 0 {
-			matches = eq.SubLessonID == subLessonID
-		} else if codeQuestion != nil {
-			matches = eq.CodeQuestionID == codeQuestion.ID
-		}
-		if !matches {
-			continue
-		}
 		hasEssay = true
 
 		var ea *models.TEssayAnswer
@@ -838,4 +856,37 @@ func (s *tStudentCourseService) GetSubLessonReport(
 	}
 
 	return resp, nil
+}
+
+func canViewSubLessonReport(
+	lessonCourseID int64,
+	courseID int64,
+	enrolled bool,
+) bool {
+	return enrolled && lessonCourseID == courseID
+}
+
+func filterActiveEssayQuestionsForSubLesson(
+	questions []models.EssayQuestion,
+	subLessonID int64,
+	codeQuestionID int64,
+) []models.EssayQuestion {
+	filtered := make([]models.EssayQuestion, 0)
+
+	for _, question := range questions {
+		if !question.IsActive {
+			continue
+		}
+		if question.SubLessonID != 0 {
+			if question.SubLessonID == subLessonID {
+				filtered = append(filtered, question)
+			}
+			continue
+		}
+		if codeQuestionID != 0 && question.CodeQuestionID == codeQuestionID {
+			filtered = append(filtered, question)
+		}
+	}
+
+	return filtered
 }

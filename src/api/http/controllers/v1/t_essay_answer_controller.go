@@ -1,12 +1,16 @@
-﻿package controllers
+package controllers
 
 import (
+	"errors"
 	"jk-api/api/http/controllers/v1/dto"
 	"jk-api/api/http/presenters"
 	"jk-api/internal/container"
+	"jk-api/internal/errors/domain_err"
+	"jk-api/internal/errors/gorm_err"
 	"strconv"
 
 	"github.com/gofiber/fiber/v2"
+	"gorm.io/gorm"
 )
 
 func CreateTEssayAnswer(cn *container.AppContainer) fiber.Handler {
@@ -55,8 +59,19 @@ func UpdateOwnTEssayAnswer(cn *container.AppContainer) fiber.Handler {
 		}
 		result, err := cn.TEssayAnswerHandler.UpdateOwnTEssayAnswerHandler(id, userID, &input)
 		if err != nil {
-			return presenters.ErrorResponse(c, fiber.StatusInternalServerError, err)
+			return presenters.ErrorResponse(c, resourceErrorStatus(err), err)
 		}
 		return presenters.SuccessResponse(c, result)
+	}
+}
+
+func resourceErrorStatus(err error) int {
+	switch {
+	case errors.Is(err, domain_err.ErrAksesDitolak):
+		return fiber.StatusForbidden
+	case errors.Is(err, gorm_err.ErrDataTidakDitemukan), errors.Is(err, gorm.ErrRecordNotFound):
+		return fiber.StatusNotFound
+	default:
+		return fiber.StatusInternalServerError
 	}
 }

@@ -3,6 +3,7 @@ package services
 import (
 	"jk-api/internal/config"
 	"jk-api/internal/database/models"
+	"jk-api/internal/errors/domain_err"
 	"jk-api/internal/errors/gorm_err"
 	"jk-api/pkg/repository/adapter/sql"
 
@@ -62,7 +63,7 @@ func (s *tEssayAnswerService) UpdateOwnEssayAnswer(answerID, userID int64, answe
 		return nil, gorm_err.TranslateGormError(err)
 	}
 	if data.UserID != userID {
-		return nil, gorm.ErrInvalidData
+		return nil, domain_err.ErrAksesDitolak
 	}
 	data.Answer = answer
 	data.IsApprovedByTeacher = false
@@ -73,7 +74,4 @@ func (s *tEssayAnswerService) UpdateOwnEssayAnswer(answerID, userID int64, answe
 	}
 	return updated, nil
 }
-
-
-
 
