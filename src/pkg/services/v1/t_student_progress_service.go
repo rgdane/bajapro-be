@@ -1,7 +1,6 @@
 package services
 
 import (
-	"fmt"
 	"jk-api/internal/config"
 	"jk-api/internal/database/models"
 	"jk-api/internal/errors/gorm_err"
@@ -76,53 +75,6 @@ func (s *tStudentProgressService) CompleteTStudentProgress(
 	progress, err := s.repo.CompleteTStudentProgress(input)
 	if err != nil {
 		return nil, gorm_err.TranslateGormError(err)
-	}
-
-	courseID, err := s.repo.FindCourseIDBySubLesson(
-		input.SubLessonID,
-	)
-
-	if err != nil {
-		return nil, err
-	}
-
-	totalSubLesson, err := s.repo.CountTotalSubLessonByCourse(
-		courseID,
-	)
-
-	if err != nil {
-		return nil, err
-	}
-
-	completedSubLesson, err := s.repo.CountCompletedByCourse(
-		input.UserID,
-		courseID,
-	)
-
-	if err != nil {
-		return nil, err
-	}
-
-	var percentage float64
-
-	fmt.Println("CourseID:", courseID)
-	fmt.Println("Completed:", completedSubLesson)
-	fmt.Println("Total:", totalSubLesson)
-
-	if totalSubLesson > 0 {
-		percentage = (float64(completedSubLesson) / float64(totalSubLesson)) * 100
-	
-	}
-
-	fmt.Println("Percentage:", percentage)
-	err = s.repo.UpdateStudentCourseProgress(
-		input.UserID,
-		courseID,
-		percentage,
-	)
-
-	if err != nil {
-		return nil, err
 	}
 
 	return progress, nil

@@ -189,7 +189,7 @@ func (repo *tStudentCourseRepository) FindLeaderboard(
 					tca.code_question_id,
 					MAX(tca.exploring_score) AS best_score
 				FROM t_code_answer tca
-				INNER JOIN code_question cq
+				INNER JOIN t_code_question cq
 					ON cq.id = tca.code_question_id
 				INNER JOIN m_sub_lesson sl
 					ON sl.id = cq.sub_lesson_id
@@ -217,7 +217,7 @@ func (repo *tStudentCourseRepository) FindLeaderboard(
 						+ COALESCE(tea.kebenaran, 0)
 					) AS best_score
 				FROM t_essay_answer tea
-				INNER JOIN essay_question eq
+				INNER JOIN t_essay_question eq
 					ON eq.id = tea.essay_question_id
 				INNER JOIN m_sub_lesson sl
 					ON sl.id = eq.sub_lesson_id
