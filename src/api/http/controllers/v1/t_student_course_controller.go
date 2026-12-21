@@ -265,8 +265,9 @@ func GetSubLessonReport(cn *container.AppContainer) fiber.Handler {
 
 		result, err := cn.TStudentCourseHandler.GetSubLessonReportHandler(studentID, courseID, subLessonID)
 		if err != nil {
-			return presenters.ErrorResponse(c, fiber.StatusInternalServerError, err)
+			return presenters.ErrorResponse(c, resourceErrorStatus(err), err)
 		}
 		return presenters.SuccessResponse(c, result)
+
 	}
 }

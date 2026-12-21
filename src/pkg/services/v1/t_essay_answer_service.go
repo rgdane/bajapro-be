@@ -1,17 +1,14 @@
 package services
 
 import (
-	"errors"
-
 	"jk-api/internal/config"
 	"jk-api/internal/database/models"
+	"jk-api/internal/errors/domain_err"
 	"jk-api/internal/errors/gorm_err"
 	"jk-api/pkg/repository/adapter/sql"
 
 	"gorm.io/gorm"
 )
-
-var ErrEssayAnswerForbidden = errors.New("jawaban bukan milik siswa di kelas Anda")
 
 type TEssayAnswerService interface {
 	WithTx(tx *gorm.DB) TEssayAnswerService
@@ -67,7 +64,7 @@ func (s *tEssayAnswerService) UpdateOwnEssayAnswer(answerID, userID int64, answe
 		return nil, gorm_err.TranslateGormError(err)
 	}
 	if data.UserID != userID {
-		return nil, gorm.ErrInvalidData
+		return nil, domain_err.ErrAksesDitolak
 	}
 	data.Answer = answer
 	data.IsApprovedByTeacher = false
@@ -99,7 +96,7 @@ func (s *tEssayAnswerService) ReviewEssayAnswer(answerID, teacherID int64, isAdm
 			return nil, err
 		}
 		if count == 0 {
-			return nil, ErrEssayAnswerForbidden
+			return nil, domain_err.ErrAksesDitolak
 		}
 	}
 
@@ -111,7 +108,3 @@ func (s *tEssayAnswerService) ReviewEssayAnswer(answerID, teacherID int64, isAdm
 	}
 	return updated, nil
 }
-
-
-
-
