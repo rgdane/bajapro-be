@@ -3,6 +3,7 @@ package services
 import (
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"jk-api/api/http/controllers/v1/dto"
@@ -22,6 +23,8 @@ type AuthService interface {
 	Login(email, password string) (*models.User, error)
 	Register(req *dto.RegisterRequest) (*models.User, error)
 	GetProfile(token string) (*models.User, error)
+	UpdateProfile(token string, req *dto.UpdateProfileRequest) (*models.User, error)
+	ChangePassword(token string, req *dto.ChangePasswordRequest) error
 	Logout(token string) error
 	GenerateAccessToken(user *models.User) (string, error)
 	GenerateRefreshToken(user *models.User) (string, error)
@@ -311,6 +314,79 @@ func (s *authService) GetProfile(token string) (user *models.User, err error) {
 		return nil, err
 	}
 	return user, nil
+}
+
+func (s *authService) userIDFromToken(token string) (int64, error) {
+	claims, err := s.DecodeToken(token)
+	if err != nil {
+		return 0, err
+	}
+	userID, ok := claims["user_id"].(float64)
+	if !ok {
+		return 0, fmt.Errorf("token tidak valid")
+	}
+	return int64(userID), nil
+}
+
+func (s *authService) UpdateProfile(token string, req *dto.UpdateProfileRequest) (*models.User, error) {
+	userID, err := s.userIDFromToken(token)
+	if err != nil {
+		return nil, err
+	}
+
+	name := strings.TrimSpace(req.Name)
+	email := strings.TrimSpace(req.Email)
+	if name == "" {
+		return nil, fmt.Errorf("nama wajib diisi")
+	}
+	if email == "" {
+		return nil, fmt.Errorf("email wajib diisi")
+	}
+
+	existing, err := s.repo.FindUserByEmail(email)
+	if err == nil && existing.ID != userID {
+		return nil, fmt.Errorf("email sudah digunakan")
+	}
+
+	if _, err := s.repo.UpdateUser(userID, map[string]interface{}{
+		"name":  name,
+		"email": email,
+	}); err != nil {
+		return nil, gorm_err.TranslateGormError(err)
+	}
+
+	return s.GetProfile(token)
+}
+
+func (s *authService) ChangePassword(token string, req *dto.ChangePasswordRequest) error {
+	userID, err := s.userIDFromToken(token)
+	if err != nil {
+		return err
+	}
+
+	if len(req.NewPassword) < 6 {
+		return fmt.Errorf("password baru minimal 6 karakter")
+	}
+
+	user, err := s.repo.FindUserByID(userID)
+	if err != nil {
+		return gorm_err.TranslateGormError(err)
+	}
+
+	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(req.CurrentPassword)); err != nil {
+		return fmt.Errorf("password saat ini salah")
+	}
+
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+
+	_, err = s.repo.UpdateUser(userID, map[string]interface{}{
+		"password":            string(hashedPassword),
+		"is_password_default": false,
+	})
+	return err
 }
 
 func (s *authService) GenerateAccessToken(user *models.User) (string, error) {
