@@ -15,6 +15,14 @@ func AuthRoutes(router fiber.Router, c *container.AppContainer) {
 		middleware.JWTMiddleware(),
 		controllers.GetProfile(c),
 	)
+	app.Put("/profile",
+		middleware.JWTMiddleware(),
+		controllers.UpdateProfile(c),
+	)
+	app.Post("/profile/change-password",
+		middleware.JWTMiddleware(),
+		controllers.ChangePassword(c),
+	)
 	app.Post("/login", controllers.Login(c))
 	app.Post("/register", controllers.Register(c))
 	// Daftar sekolah untuk dropdown registrasi guru (publik, tanpa JWT).

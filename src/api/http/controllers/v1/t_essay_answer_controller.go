@@ -65,6 +65,30 @@ func UpdateOwnTEssayAnswer(cn *container.AppContainer) fiber.Handler {
 	}
 }
 
+func ReviewTEssayAnswer(cn *container.AppContainer) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		userID, _ := c.Locals("user_id").(int64)
+		role, _ := c.Locals("role").(string)
+		isAdmin := role == "admin"
+
+		id, err := strconv.ParseInt(c.Params("id"), 10, 64)
+		if err != nil {
+			return presenters.ErrorResponseWithMessage(c, fiber.StatusBadRequest, "Invalid essay answer ID")
+		}
+
+		var input dto.TEssayAnswerReviewDto
+		if err := c.BodyParser(&input); err != nil {
+			return presenters.ErrorResponseWithMessage(c, fiber.StatusBadRequest, "Invalid request")
+		}
+
+		result, err := cn.TEssayAnswerHandler.ReviewEssayAnswerHandler(id, userID, isAdmin, &input)
+		if err != nil {
+			return presenters.ErrorResponse(c, resourceErrorStatus(err), err)
+		}
+		return presenters.SuccessResponse(c, result)
+	}
+}
+
 func resourceErrorStatus(err error) int {
 	switch {
 	case errors.Is(err, domain_err.ErrAksesDitolak):

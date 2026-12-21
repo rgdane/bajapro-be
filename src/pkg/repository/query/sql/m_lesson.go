@@ -178,10 +178,10 @@ func (repo *mLessonRepository) CountSubLesson(courseID int64) (int64, error) {
 
     err := repo.db.
         Model(&models.MSubLesson{}).
-        Joins("JOIN m_lessons ON m_lessons.id = m_sub_lessons.lesson_id").
-        Where("m_lessons.course_id = ?", courseID).
-        Where("m_lessons.isactive = ?", true).
-        Where("m_sub_lessons.isactive = ?", true).
+        Joins("JOIN m_lesson ON m_lesson.id = m_sub_lesson.lesson_id").
+        Where("m_lesson.course_id = ?", courseID).
+        Where("m_lesson.isactive = ?", true).
+        Where("m_sub_lesson.isactive = ?", true).
         Count(&count).Error
 
     return count, err

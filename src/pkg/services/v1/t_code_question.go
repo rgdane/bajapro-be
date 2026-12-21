@@ -316,8 +316,6 @@ func (s *tCodeQuestionService) SubmitCodeTest(
 	// 3. Nilai Essay
 	//----------------------------------------------------
 
-	totalEssayScore := 0
-
 	if len(input.EssayQuestionID) != len(input.Answer) {
 		return nil, errors.New("jumlah essay_question_id dan answer tidak sama")
 	}
@@ -364,8 +362,6 @@ func (s *tCodeQuestionService) SubmitCodeTest(
 		if decodeErr != nil {
 			return nil, decodeErr
 		}
-
-		totalEssayScore += grade.Output
 
 		//------------------------------------------
 		// Simpan Jawaban Essay
@@ -427,38 +423,7 @@ func (s *tCodeQuestionService) SubmitCodeTest(
 	}
 
 	//----------------------------------------------------
-	// 4. Update Total Score Student Course
-	//----------------------------------------------------
-
-	studentCourse, err := s.tStudentCourseRepository.FindByUserIDAndCourseID(
-		userID,
-		input.CourseID,
-	)
-
-	if err != nil {
-		return nil, err
-	}
-
-	studentCourse.TotalScore =
-		codeAnswer.ExploringScore +
-			totalEssayScore
-
-	badge, err := s.mBadgeSettingsRepository.FindMBadgeByScore(studentCourse.TotalScore)
-	if err != nil {
-		return nil, err
-	}
-	fmt.Println("Total Score:", studentCourse.TotalScore)
-	fmt.Println("Badge ID:", badge.ID)
-	fmt.Println("Badge Name:", badge.Name)
-
-	studentCourse.BadgeID = badge.ID
-
-	if _, err := s.tStudentCourseRepository.UpdateTotalScoreByID(studentCourse); err != nil {
-		return nil, err
-	}
-	fmt.Println("Saved Badge ID:", studentCourse.BadgeID)
-	//----------------------------------------------------
-	// 5. Update Student Progress
+	// 4. Update Student Progress
 	//----------------------------------------------------
 
 	progress := &models.TStudentProgress{
@@ -470,6 +435,44 @@ func (s *tCodeQuestionService) SubmitCodeTest(
 
 	_, err = s.tStudentProgressService.CompleteTStudentProgress(progress)
 	if err != nil {
+		return nil, err
+	}
+
+	//----------------------------------------------------
+	// 5. Update Total Score Student Course (hitung ulang penuh)
+	//----------------------------------------------------
+
+	studentCourse, err := s.tStudentCourseRepository.FindByUserIDAndCourseID(
+		userID,
+		input.CourseID,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	totalScore := 0
+	courseScores, err := s.tStudentCourseRepository.FindLeaderboard(input.CourseID, nil)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range courseScores {
+		if row.UserID == userID {
+			totalScore = row.TotalScore
+			break
+		}
+	}
+
+	studentCourse.TotalScore = totalScore
+
+	badge, err := s.mBadgeSettingsRepository.FindMBadgeByScore(studentCourse.TotalScore)
+	if err != nil {
+		return nil, err
+	}
+
+	studentCourse.BadgeID = badge.ID
+
+	if _, err := s.tStudentCourseRepository.UpdateTotalScoreByID(studentCourse); err != nil {
 		return nil, err
 	}
 

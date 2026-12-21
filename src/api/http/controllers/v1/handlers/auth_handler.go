@@ -24,6 +24,19 @@ func (h *AuthHandler) GetProfileHandler(token string) (*dto.ProfileResponse, err
 	return data, nil
 }
 
+func (h *AuthHandler) UpdateProfileHandler(token string, req *dto.UpdateProfileRequest) (*dto.ProfileResponse, error) {
+	user, err := h.AuthService.UpdateProfile(token, req)
+	if err != nil {
+		return nil, err
+	}
+	data, _ := mapper.AuthModelToProfile(user)
+	return data, nil
+}
+
+func (h *AuthHandler) ChangePasswordHandler(token string, req *dto.ChangePasswordRequest) error {
+	return h.AuthService.ChangePassword(token, req)
+}
+
 func (h *AuthHandler) Login(req *dto.LoginRequest) (*dto.LoginResponse, string, error) {
 	user, err := h.AuthService.Login(req.Email, req.Password)
 	if err != nil {

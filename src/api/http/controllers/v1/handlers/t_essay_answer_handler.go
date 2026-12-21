@@ -92,3 +92,33 @@ func (h *TEssayAnswerHandler) UpdateOwnTEssayAnswerHandler(
 
 	return mapper.TEssayAnswerModelToResponseDto(data)
 }
+
+func (h *TEssayAnswerHandler) ReviewEssayAnswerHandler(
+	id int64,
+	teacherID int64,
+	isAdmin bool,
+	input *dto.TEssayAnswerReviewDto,
+) (*dto.TEssayAnswerResponseDto, error) {
+	tx := h.Service.GetDB().Begin()
+	if tx.Error != nil {
+		return nil, tx.Error
+	}
+
+	txService := h.Service.WithTx(tx)
+	var data *models.TEssayAnswer
+
+	err := finishTx(func() error {
+		var err error
+		data, err = txService.ReviewEssayAnswer(id, teacherID, isAdmin, input.IsApprovedByTeacher, input.TeacherNotes)
+		return err
+	}, func() error {
+		return tx.Commit().Error
+	}, func() {
+		tx.Rollback()
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return mapper.TEssayAnswerModelToResponseDto(data)
+}

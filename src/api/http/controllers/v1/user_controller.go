@@ -23,6 +23,13 @@ func GetUsers(cn *container.AppContainer) fiber.Handler {
 		order := c.Query("order", "asc")
 		deleted := c.Query("show_deleted", "false") == "true"
 
+		var classID *int64
+		if val := c.Query("class_id"); val != "" {
+			if parsed, err := strconv.ParseInt(val, 10, 64); err == nil {
+				classID = &parsed
+			}
+		}
+
 		filter := dto.UserFilterDto{
 			Role:        role,
 			Preload:     c.Query("preload", "false") == "true",
@@ -32,6 +39,7 @@ func GetUsers(cn *container.AppContainer) fiber.Handler {
 			Sort:        sort,
 			Order:       order,
 			ShowDeleted: deleted,
+			ClassID:     classID,
 		}
 
 		scope, err := resolveScope(c, cn)

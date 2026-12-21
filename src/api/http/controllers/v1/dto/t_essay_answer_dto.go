@@ -25,6 +25,11 @@ type TEssayAnswerUpdateDto struct {
 	Answer string `json:"answer" validate:"required"`
 }
 
+type TEssayAnswerReviewDto struct {
+	IsApprovedByTeacher bool   `json:"is_approved_by_teacher"`
+	TeacherNotes        string `json:"teacher_notes"`
+}
+
 type TEssayAnswerFilterDto struct {
 	Preload     bool
 	Sort        string

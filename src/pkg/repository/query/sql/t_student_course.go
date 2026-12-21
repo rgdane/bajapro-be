@@ -179,6 +179,21 @@ func (repo *tStudentCourseRepository) FindLeaderboard(
 			WHERE tc.course_id = ?
 		),
 
+		reading_scores AS (
+			SELECT
+				sp.user_id,
+				COUNT(*) * 10 AS reading_score
+			FROM t_student_progress sp
+			INNER JOIN m_sub_lesson sl
+				ON sl.id = sp.sub_lesson_id
+			INNER JOIN m_lesson l
+				ON l.id = sl.lesson_id
+			WHERE l.course_id = ?
+				AND sp.status = 'completed'
+				AND sl.isactive = true
+			GROUP BY sp.user_id
+		),
+
 		coding_scores AS (
 			SELECT
 				answer.user_id,
@@ -196,6 +211,14 @@ func (repo *tStudentCourseRepository) FindLeaderboard(
 				INNER JOIN m_lesson l
 					ON l.id = sl.lesson_id
 				WHERE l.course_id = ?
+					AND cq.isactive = true
+					AND sl.isactive = true
+					AND cq.id = (
+						SELECT MIN(cq2.id)
+						FROM t_code_question cq2
+						WHERE cq2.sub_lesson_id = cq.sub_lesson_id
+							AND cq2.isactive = true
+					)
 				GROUP BY
 					tca.user_id,
 					tca.code_question_id
@@ -219,11 +242,15 @@ func (repo *tStudentCourseRepository) FindLeaderboard(
 				FROM t_essay_answer tea
 				INNER JOIN t_essay_question eq
 					ON eq.id = tea.essay_question_id
+				LEFT JOIN t_code_question cq
+					ON cq.id = eq.code_question_id
 				INNER JOIN m_sub_lesson sl
-					ON sl.id = eq.sub_lesson_id
+					ON sl.id = COALESCE(NULLIF(eq.sub_lesson_id, 0), cq.sub_lesson_id)
 				INNER JOIN m_lesson l
 					ON l.id = sl.lesson_id
 				WHERE l.course_id = ?
+					AND eq.isactive = true
+					AND sl.isactive = true
 				GROUP BY
 					tea.user_id,
 					tea.essay_question_id
@@ -238,12 +265,13 @@ func (repo *tStudentCourseRepository) FindLeaderboard(
 			COALESCE(b.name, '') AS badge_name,
 			COALESCE(b.image, '') AS badge_image,
 
-			0 AS reading_score,
+			COALESCE(rs.reading_score, 0) AS reading_score,
 			COALESCE(cs.coding_score, 0) AS coding_score,
 			COALESCE(es.essay_score, 0) AS essay_score,
 
 			(
-				COALESCE(cs.coding_score, 0)
+				COALESCE(rs.reading_score, 0)
+				+ COALESCE(cs.coding_score, 0)
 				+ COALESCE(es.essay_score, 0)
 			) AS total_score
 
@@ -256,6 +284,9 @@ func (repo *tStudentCourseRepository) FindLeaderboard(
 		LEFT JOIN m_badge_settings b
 			ON b.id = enrolled.badge_id
 
+		LEFT JOIN reading_scores rs
+			ON rs.user_id = u.id
+
 		LEFT JOIN coding_scores cs
 			ON cs.user_id = u.id
 
@@ -266,6 +297,7 @@ func (repo *tStudentCourseRepository) FindLeaderboard(
 	`
 
 	args := []any{
+		courseID,
 		courseID,
 		courseID,
 		courseID,

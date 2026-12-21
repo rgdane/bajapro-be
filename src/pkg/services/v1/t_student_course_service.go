@@ -207,32 +207,88 @@ func (s *tStudentCourseService) GetDashboard(userID int64) (*dto.DashboardRespon
 	}
 
 	//----------------------------------------
-	// Leaderboard
+	// Leaderboard (pakai rumus skor yang sama dengan report)
 	//----------------------------------------
 
-	scoreMap := map[int64]int{}
+	aggregated := map[int64]*models.Leaderboard{}
+	userCourseScores := map[int64]int{}
+	seenCourse := map[int64]bool{}
 
 	for _, sc := range studentCourses {
-		scoreMap[sc.UserID] += sc.TotalScore
+		if seenCourse[sc.CourseID] {
+			continue
+		}
+		seenCourse[sc.CourseID] = true
+
+		courseScores, scoreErr := s.repo.FindLeaderboard(sc.CourseID, nil)
+		if scoreErr != nil {
+			return nil, gorm_err.TranslateGormError(scoreErr)
+		}
+
+		for _, row := range courseScores {
+			if row.UserID == userID {
+				userCourseScores[sc.CourseID] = row.TotalScore
+			}
+
+			agg := aggregated[row.UserID]
+			if agg == nil {
+				agg = &models.Leaderboard{
+					UserID: row.UserID,
+					Name:   row.Name,
+				}
+				aggregated[row.UserID] = agg
+			}
+			agg.ReadingScore += row.ReadingScore
+			agg.CodingScore += row.CodingScore
+			agg.EssayScore += row.EssayScore
+			agg.TotalScore += row.TotalScore
+		}
+	}
+
+	badgeForScore := func(score int) (string, string) {
+		for _, b := range badges {
+			if score >= b.MinScore && score <= b.MaxScore {
+				return b.Name, b.Image
+			}
+		}
+		return "", ""
 	}
 
 	leaderboard := []dto.LeaderboardResponseDto{}
 
 	for _, u := range students {
-		leaderboard = append(leaderboard, dto.LeaderboardResponseDto{
-			ID:    u.ID,
-			Name:  u.Name,
-			TotalScore: scoreMap[u.ID],
-		})
+		if u.Role != "student" {
+			continue
+		}
+
+		entry := dto.LeaderboardResponseDto{
+			ID:   u.ID,
+			Name: u.Name,
+		}
+		if agg, ok := aggregated[u.ID]; ok {
+			entry.ReadingScore = agg.ReadingScore
+			entry.CodingScore = agg.CodingScore
+			entry.EssayScore = agg.EssayScore
+			entry.TotalScore = agg.TotalScore
+		}
+		entry.BadgeName, entry.BadgeImage = badgeForScore(entry.TotalScore)
+		leaderboard = append(leaderboard, entry)
 	}
 
 	sort.Slice(leaderboard, func(i, j int) bool {
-		return leaderboard[i].TotalScore > leaderboard[j].TotalScore
+		if leaderboard[i].TotalScore != leaderboard[j].TotalScore {
+			return leaderboard[i].TotalScore > leaderboard[j].TotalScore
+		}
+		return leaderboard[i].Name < leaderboard[j].Name
 	})
 
 	top5 := leaderboard
 	if len(top5) > 5 {
 		top5 = top5[:5]
+	}
+
+	for i := range top5 {
+		top5[i].Rank = i + 1
 	}
 
 	//----------------------------------------
@@ -242,7 +298,7 @@ func (s *tStudentCourseService) GetDashboard(userID int64) (*dto.DashboardRespon
 	totalScore := 0
 
 	for _, c := range enrolledCourses {
-		totalScore += c.TotalScore
+		totalScore += userCourseScores[c.CourseID]
 	}
 
 	//----------------------------------------
@@ -322,7 +378,7 @@ func (s *tStudentCourseService) GetDashboard(userID int64) (*dto.DashboardRespon
 				ID:         ec.ID,
 				StudentID:  ec.UserID,
 				CourseID:   ec.CourseID,
-				TotalScore: ec.TotalScore,
+				TotalScore: userCourseScores[ec.CourseID],
 				BadgeID:    ec.BadgeID,
 				Course: dto.CourseDto{
 					ID:          ec.Course.ID,
@@ -374,20 +430,36 @@ func (s *tStudentCourseService) GetCourseProgress(
 		return nil, gorm_err.TranslateGormError(err)
 	}
 
-	badge := enrollment.Badge
+	totalScore := enrollment.TotalScore
 
-	if badge == nil {
-		foundBadge, badgeErr := s.badgeRepo.FindMBadgeByScore(
-			enrollment.TotalScore,
-		)
-
-		if badgeErr != nil &&
-			!errors.Is(badgeErr, gorm.ErrRecordNotFound) {
-			return nil, gorm_err.TranslateGormError(badgeErr)
+	courseScores, scoreErr := s.repo.FindLeaderboard(courseID, nil)
+	if scoreErr != nil {
+		return nil, gorm_err.TranslateGormError(scoreErr)
+	}
+	for _, row := range courseScores {
+		if row.UserID == studentID {
+			totalScore = row.TotalScore
+			break
 		}
+	}
 
-		if badgeErr == nil {
-			badge = foundBadge
+	badge, badgeErr := s.badgeRepo.FindMBadgeByScore(totalScore)
+	if badgeErr != nil && !errors.Is(badgeErr, gorm.ErrRecordNotFound) {
+		return nil, gorm_err.TranslateGormError(badgeErr)
+	}
+	if errors.Is(badgeErr, gorm.ErrRecordNotFound) {
+		badge = nil
+	}
+
+	badgeID := enrollment.BadgeID
+	if badge != nil {
+		badgeID = badge.ID
+	}
+	if enrollment.TotalScore != totalScore || enrollment.BadgeID != badgeID {
+		enrollment.TotalScore = totalScore
+		enrollment.BadgeID = badgeID
+		if _, err := s.repo.UpdateTotalScoreByID(enrollment); err != nil {
+			return nil, gorm_err.TranslateGormError(err)
 		}
 	}
 
@@ -410,8 +482,8 @@ func (s *tStudentCourseService) GetCourseProgress(
 		ID:         enrollment.ID,
 		StudentID:  enrollment.UserID,
 		CourseID:   enrollment.CourseID,
-		TotalScore: enrollment.TotalScore,
-		BadgeID:    enrollment.BadgeID,
+		TotalScore: totalScore,
+		BadgeID:    badgeID,
 		IsActive:   enrollment.IsActive,
 		CreatedAt:  enrollment.CreatedAt,
 		UpdatedAt:  enrollment.UpdatedAt,
@@ -440,18 +512,6 @@ func (s *tStudentCourseService) GetCourseReport(
 	}
 
 	var badge *models.MBadgeSettings
-	if enrollment != nil {
-		badge = enrollment.Badge
-		if badge == nil {
-			foundBadge, badgeErr := s.badgeRepo.FindMBadgeByScore(enrollment.TotalScore)
-			if badgeErr != nil && !errors.Is(badgeErr, gorm.ErrRecordNotFound) {
-				return nil, gorm_err.TranslateGormError(badgeErr)
-			}
-			if badgeErr == nil {
-				badge = foundBadge
-			}
-		}
-	}
 
 	subLessons, err := s.subLessonRepo.FindActiveSubLessonsByCourseID(courseID)
 	if err != nil {
@@ -480,6 +540,7 @@ func (s *tStudentCourseService) GetCourseReport(
 
 	reportData := make([]dto.CourseReportItemDto, 0, len(subLessons))
 	finishedTests := 0
+	totalScore := 0
 
 	for _, sl := range subLessons {
 		var matchingProgress *models.TStudentProgress
@@ -574,6 +635,7 @@ func (s *tStudentCourseService) GetCourseReport(
 			TotalScore:  readScore + codingScore + essayScore,
 			Status:      status,
 		})
+		totalScore += readScore + codingScore + essayScore
 	}
 
 	totalTests := len(subLessons)
@@ -597,13 +659,33 @@ func (s *tStudentCourseService) GetCourseReport(
 		ProgressPercent: progressPercent,
 	}
 
+	foundBadge, badgeErr := s.badgeRepo.FindMBadgeByScore(totalScore)
+	if badgeErr != nil && !errors.Is(badgeErr, gorm.ErrRecordNotFound) {
+		return nil, gorm_err.TranslateGormError(badgeErr)
+	}
+	if badgeErr == nil {
+		badge = foundBadge
+	}
+
 	if enrollment != nil {
+		badgeID := enrollment.BadgeID
+		if badge != nil {
+			badgeID = badge.ID
+		}
+		if enrollment.TotalScore != totalScore || enrollment.BadgeID != badgeID {
+			enrollment.TotalScore = totalScore
+			enrollment.BadgeID = badgeID
+			if _, err := s.repo.UpdateTotalScoreByID(enrollment); err != nil {
+				return nil, gorm_err.TranslateGormError(err)
+			}
+		}
+
 		response.StudentCourse = &dto.CourseReportStudentCourseDto{
 			ID:         enrollment.ID,
 			StudentID:  enrollment.UserID,
 			CourseID:   enrollment.CourseID,
-			TotalScore: enrollment.TotalScore,
-			BadgeID:    enrollment.BadgeID,
+			TotalScore: totalScore,
+			BadgeID:    badgeID,
 			IsActive:   enrollment.IsActive,
 		}
 	}
