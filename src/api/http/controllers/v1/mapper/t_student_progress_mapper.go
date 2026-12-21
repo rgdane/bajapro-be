@@ -5,6 +5,7 @@ package mapper
 import (
 	"jk-api/api/http/controllers/v1/dto"
 	"jk-api/internal/database/models"
+	"time"
 )
 
 func CompleteTStudentProgressDtoToModel(dto *dto.CompleteTStudentProgressDto, userID int64) (*models.TStudentProgress, error) {
@@ -38,12 +39,16 @@ func StudentProgressModelsToRecentProgressDto(
 ) []dto.RecentProgressDto {
     var recentProgressDtos []dto.RecentProgressDto
     for _, progress := range data {
+        var updatedAt time.Time
+        if progress.UpdatedAt != nil {
+            updatedAt = *progress.UpdatedAt
+        }
         recentProgressDtos = append(recentProgressDtos, dto.RecentProgressDto{
             ID:          progress.ID,
             CourseID:    progress.CourseID,
             SubLessonID: progress.SubLessonID,
             Status:      progress.Status,
-            UpdatedAt:   *progress.UpdatedAt,
+            UpdatedAt:   updatedAt,
         })
     }
     return recentProgressDtos
