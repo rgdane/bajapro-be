@@ -105,3 +105,33 @@ func (h *TEssayAnswerHandler) UpdateOwnTEssayAnswerHandler(
 
 	return data, nil
 }
+
+func (h *TEssayAnswerHandler) ReviewEssayAnswerHandler(
+	id int64,
+	teacherID int64,
+	isAdmin bool,
+	input *dto.TEssayAnswerReviewDto,
+) (*models.TEssayAnswer, error) {
+	tx := h.Service.GetDB().Begin()
+	if tx.Error != nil {
+		return nil, tx.Error
+	}
+	txService := h.Service.WithTx(tx)
+	defer func() {
+		if r := recover(); r != nil {
+			tx.Rollback()
+		}
+	}()
+
+	data, err := txService.ReviewEssayAnswer(id, teacherID, isAdmin, input.IsApprovedByTeacher, input.TeacherNotes)
+	if err != nil {
+		tx.Rollback()
+		return nil, err
+	}
+
+	if err := tx.Commit().Error; err != nil {
+		return nil, err
+	}
+
+	return data, nil
+}
