@@ -17,6 +17,7 @@ func Setup(app *fiber.App, c *container.AppContainer) {
 	MBadgeSettings(api, c)
 	MCourses(api, c)
 	TStudentCourseRoute(api, c)
+	TeacherDashboardRoute(api, c)
 	TStudentProgressRoutes(api, c)
 	TCodeQuestionRoute(api, c)
 	MLessonRoutes(api, c)

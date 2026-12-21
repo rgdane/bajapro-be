@@ -22,6 +22,7 @@ type AppContainer struct {
 	TCodeAnswerHandler      *handlers.TCodeAnswerHandler
 	TWonderingScoreHandler  *handlers.TWonderingScoreHandler
 	TEssayAnswerHandler     *handlers.TEssayAnswerHandler
+	TeacherDashboardHandler *handlers.TeacherDashboardHandler
 }
 
 func NewAppContainer() *AppContainer {
@@ -43,5 +44,6 @@ func NewAppContainer() *AppContainer {
 		TCodeAnswerHandler:      InitTCodeAnswerContainer(),
 		TWonderingScoreHandler:  InitTWonderingScoreContainer(),
 		TEssayAnswerHandler:     InitTEssayAnswerContainer(),
+		TeacherDashboardHandler: InitTeacherDashboardContainer(),
 	}
 }
