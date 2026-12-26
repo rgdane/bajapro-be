@@ -135,6 +135,9 @@ func TestClassCourseExistsCourseInSchoolJoinsActiveClass(t *testing.T) {
 	if !strings.Contains(got, "cc.isactive = true") || !strings.Contains(got, "c.isactive = true") {
 		t.Fatalf("expected active filters on both tables; SQL:\n%s", got)
 	}
+	if !strings.Contains(got, "c.deleted_at is null") {
+		t.Fatalf("expected soft-deleted classes to be excluded; SQL:\n%s", got)
+	}
 }
 
 func TestClassCourseListByClassIDFiltersActive(t *testing.T) {

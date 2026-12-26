@@ -48,7 +48,7 @@ func (repo *classCourseRepository) ExistsCourseInSchool(courseID, schoolID int64
 	err := repo.db.
 		Table("m_class_course AS cc").
 		Joins("JOIN m_class c ON c.id = cc.class_id").
-		Where("cc.course_id = ? AND c.school_id = ? AND cc.isactive = true AND c.isactive = true", courseID, schoolID).
+		Where("cc.course_id = ? AND c.school_id = ? AND cc.isactive = true AND c.isactive = true AND c.deleted_at IS NULL", courseID, schoolID).
 		Count(&count).Error
 	return count > 0, err
 }
