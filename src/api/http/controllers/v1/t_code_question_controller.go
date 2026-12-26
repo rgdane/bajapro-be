@@ -262,11 +262,28 @@ func RunCodeTest(cn *container.AppContainer) fiber.Handler {
 	}
 }
 
+func resolveStudentSubmitCourseID(derivedCourseID, requestedCourseID int64) (int64, error) {
+	if requestedCourseID <= 0 {
+		return derivedCourseID, nil
+	}
+	if derivedCourseID != requestedCourseID {
+		return 0, domain_err.ErrAksesDitolak
+	}
+	return requestedCourseID, nil
+}
+
 func SubmitCodeTest(cn *container.AppContainer) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 
 		var input dto.SubmitCodeTestDto
-		userID := c.Locals("user_id").(int64)
+		userID, ok := c.Locals("user_id").(int64)
+		if !ok {
+			return presenters.ErrorResponse(
+				c,
+				fiber.StatusForbidden,
+				domain_err.ErrAksesDitolak,
+			)
+		}
 
 		if err := c.BodyParser(&input); err != nil {
 			return presenters.ErrorResponseWithMessage(
@@ -294,13 +311,15 @@ func SubmitCodeTest(cn *container.AppContainer) fiber.Handler {
 					err,
 				)
 			}
-			if courseID != input.CourseID {
+			resolvedCourseID, err := resolveStudentSubmitCourseID(courseID, input.CourseID)
+			if err != nil {
 				return presenters.ErrorResponse(
 					c,
-					fiber.StatusForbidden,
-					domain_err.ErrAksesDitolak,
+					resourceErrorStatus(err),
+					err,
 				)
 			}
+			input.CourseID = resolvedCourseID
 			if err := ensureStudentCourseAccess(cn, role, userID, input.CourseID); err != nil {
 				return presenters.ErrorResponse(
 					c,

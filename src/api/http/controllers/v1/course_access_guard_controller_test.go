@@ -7,6 +7,7 @@ import (
 	"jk-api/api/http/controllers/v1/handlers"
 	"jk-api/internal/container"
 	"jk-api/internal/database/models"
+	"jk-api/internal/errors/domain_err"
 	"jk-api/internal/errors/gorm_err"
 	"jk-api/pkg/services/v1"
 	"net/http/httptest"
@@ -66,6 +67,7 @@ type fakeGuardTCodeQuestionSvc struct {
 	lastCourseQueryID int64
 	runQuestionID     int64
 	runInput          *dto.CodeTestRunDto
+	submitInput       *dto.SubmitCodeTestDto
 	codeQuestion      *models.CodeQuestion
 	codeQuestions     []models.CodeQuestion
 	codeQuestionErr   error
@@ -97,6 +99,7 @@ func (f *fakeGuardTCodeQuestionSvc) RunCodeTest(input *dto.CodeTestRunDto) (*dto
 
 func (f *fakeGuardTCodeQuestionSvc) SubmitCodeTest(userID int64, input *dto.SubmitCodeTestDto) (*dto.SubmitCodeTestResponseDto, error) {
 	f.submitCalled = true
+	f.submitInput = input
 	return &dto.SubmitCodeTestResponseDto{Success: true}, nil
 }
 
@@ -293,6 +296,39 @@ func TestSubmitCodeTestStudentCourseMismatchForbidden(t *testing.T) {
 	}
 	if course.studentCalls != 0 {
 		t.Fatal("access check must not run when course_id is mismatched")
+	}
+}
+
+func TestResolveStudentSubmitCourseID(t *testing.T) {
+	tests := []struct {
+		name      string
+		derived   int64
+		requested int64
+		want      int64
+		wantErr   bool
+	}{
+		{name: "zero uses server course", derived: 7, requested: 0, want: 7},
+		{name: "negative uses server course", derived: 7, requested: -1, want: 7},
+		{name: "matching course kept", derived: 7, requested: 7, want: 7},
+		{name: "mismatched course rejected", derived: 7, requested: 8, wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := resolveStudentSubmitCourseID(tt.derived, tt.requested)
+			if tt.wantErr {
+				if !errors.Is(err, domain_err.ErrAksesDitolak) {
+					t.Fatalf("error = %v, want %v", err, domain_err.ErrAksesDitolak)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("error = %v, want nil", err)
+			}
+			if got != tt.want {
+				t.Fatalf("course id = %d, want %d", got, tt.want)
+			}
+		})
 	}
 }
 
