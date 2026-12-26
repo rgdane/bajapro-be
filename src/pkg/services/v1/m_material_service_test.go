@@ -2,6 +2,8 @@ package services
 
 import (
 	"jk-api/api/http/controllers/v1/dto"
+	"jk-api/internal/database/models"
+	adapter "jk-api/pkg/repository/adapter/sql"
 	"testing"
 )
 
@@ -60,6 +62,137 @@ func TestApplyAnswerVisibility(t *testing.T) {
 			}
 			if got.ID != 1 || got.EssayQuestion != "soal" {
 				t.Fatalf("non-answer fields changed: %+v", got)
+			}
+		})
+	}
+}
+
+func TestApplyCodeSolutionVisibility(t *testing.T) {
+	tests := []struct {
+		name           string
+		includeAnswers bool
+		wantSolution   string
+	}{
+		{
+			name:           "hide solution for student payload",
+			includeAnswers: false,
+			wantSolution:   "",
+		},
+		{
+			name:           "keep solution for teacher payload",
+			includeAnswers: true,
+			wantSolution:   "public class Main {}",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			response := &dto.CourseCodeQuestionResponseDto{
+				ID:           1,
+				CodeQuestion: "soal",
+				SolutionCode: "public class Main {}",
+			}
+
+			applyCodeSolutionVisibility(tt.includeAnswers, response)
+
+			if response.SolutionCode != tt.wantSolution {
+				t.Fatalf("SolutionCode = %q, want %q", response.SolutionCode, tt.wantSolution)
+			}
+			if response.ID != 1 || response.CodeQuestion != "soal" {
+				t.Fatalf("non-solution fields changed: %+v", response)
+			}
+		})
+	}
+}
+
+type fakeTreeLessonRepo struct {
+	adapter.MLessonRepository
+	lessons []models.MLesson
+	err     error
+}
+
+func (f fakeTreeLessonRepo) FindCourseMaterialTree(courseID, levelID int64) ([]models.MLesson, error) {
+	return f.lessons, f.err
+}
+
+type fakeTreeEssayRepo struct {
+	adapter.EssayQuestionRepository
+	questions []models.EssayQuestion
+	err       error
+}
+
+func (f fakeTreeEssayRepo) FindActiveEssayQuestions() ([]models.EssayQuestion, error) {
+	return f.questions, f.err
+}
+
+func newTreeWithSolution() []models.MLesson {
+	return []models.MLesson{
+		{
+			ID:       1,
+			CourseID: 2,
+			LevelID:  3,
+			Title:    "Lesson",
+			SubLessons: []models.MSubLesson{
+				{
+					ID:       10,
+					LessonID: 1,
+					Title:    "Sub",
+					CodeQuestions: []models.CodeQuestion{
+						{
+							ID:           20,
+							SubLessonID:  10,
+							CodeQuestion: "soal",
+							SolutionCode: "public class Main {}",
+						},
+					},
+				},
+			},
+		},
+	}
+}
+
+func TestGetCourseMaterialTreeSolutionCodeVisibility(t *testing.T) {
+	tests := []struct {
+		name           string
+		includeAnswers bool
+		wantSolution   string
+	}{
+		{
+			name:           "student tree has no solution code",
+			includeAnswers: false,
+			wantSolution:   "",
+		},
+		{
+			name:           "teacher tree has solution code",
+			includeAnswers: true,
+			wantSolution:   "public class Main {}",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := NewMMaterialService(
+				nil,
+				fakeTreeLessonRepo{lessons: newTreeWithSolution()},
+				fakeTreeEssayRepo{},
+			)
+
+			tree, err := svc.GetCourseMaterialTree(2, 3, tt.includeAnswers)
+			if err != nil {
+				t.Fatalf("GetCourseMaterialTree() error = %v", err)
+			}
+			if len(tree) != 1 || len(tree[0].SubLessons) != 1 {
+				t.Fatalf("unexpected tree shape: %+v", tree)
+			}
+			codeQuestion := tree[0].SubLessons[0].CodeQuestion
+			if codeQuestion == nil {
+				t.Fatal("code question is nil")
+			}
+			if codeQuestion.SolutionCode != tt.wantSolution {
+				t.Fatalf("SolutionCode = %q, want %q", codeQuestion.SolutionCode, tt.wantSolution)
+			}
+			if codeQuestion.CodeQuestion != "soal" {
+				t.Fatalf("CodeQuestion = %q, want %q", codeQuestion.CodeQuestion, "soal")
 			}
 		})
 	}

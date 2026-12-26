@@ -12,6 +12,7 @@ type TCodeQuestionCreateDto struct {
 	Image            string `json:"image"`
 	Score            int    `json:"score" validate:"required"`
 	Hint             string `json:"hint"`
+	SolutionCode     string `json:"solution_code"`
 }
 
 type TCodeQuestionUpdateDto struct {
@@ -20,6 +21,7 @@ type TCodeQuestionUpdateDto struct {
 	Image        *string `json:"image"`
 	Score        *int    `json:"score"`
 	Hint         *string `json:"hint"`
+	SolutionCode *string `json:"solution_code"`
 	IsActive     *bool   `json:"isactive"`
 }
 

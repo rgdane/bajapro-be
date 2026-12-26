@@ -10,6 +10,7 @@ type CodeQuestion struct {
 	Score        int        `gorm:"column:score" json:"score" default:"30"`
 	IsActive     bool       `gorm:"column:isactive;default:true" json:"isactive"`
 	Hint         string     `gorm:"type:text" json:"hint"`
+	SolutionCode string     `gorm:"column:solution_code;type:text" json:"solution_code"`
 	CreatedAt    time.Time  `gorm:"column:created_at;autoCreateTime" json:"created_at"`
 	UpdatedAt    time.Time `gorm:"column:updated_at;autoUpdateTime" json:"updated_at"`
 

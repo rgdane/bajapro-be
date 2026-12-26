@@ -36,6 +36,15 @@ func GetTcodeQuestionsBySubLessonID(cn *container.AppContainer) fiber.Handler {
 			return presenters.ErrorResponseWithMessage(c, fiber.StatusBadRequest, "Invalid sub lesson ID")
 		}
 
+		role, ok := c.Locals("role").(string)
+		if !ok || role == "" {
+			return presenters.ErrorResponse(
+				c,
+				fiber.StatusForbidden,
+				domain_err.ErrAksesDitolak,
+			)
+		}
+
 		filter := dto.TCodeQuestionFilterDto{
 			Preload: c.Query("preload", "false") == "true",
 		}
@@ -44,6 +53,13 @@ func GetTcodeQuestionsBySubLessonID(cn *container.AppContainer) fiber.Handler {
 		if err != nil {
 			return presenters.ErrorResponse(c, fiber.StatusInternalServerError, err)
 		}
+
+		if role == "student" {
+			for i := range data {
+				data[i].SolutionCode = ""
+			}
+		}
+
 		return presenters.SuccessResponse(c, data)
 	}
 }
@@ -55,6 +71,15 @@ func GetTCodeQuestionByID(cn *container.AppContainer) fiber.Handler {
 			return presenters.ErrorResponseWithMessage(c, fiber.StatusBadRequest, "Invalid course ID")
 		}
 
+		role, ok := c.Locals("role").(string)
+		if !ok || role == "" {
+			return presenters.ErrorResponse(
+				c,
+				fiber.StatusForbidden,
+				domain_err.ErrAksesDitolak,
+			)
+		}
+
 		filter := dto.TCodeQuestionFilterDto{
 			Preload: c.Query("preload", "false") == "true",
 		}
@@ -63,6 +88,11 @@ func GetTCodeQuestionByID(cn *container.AppContainer) fiber.Handler {
 		if err != nil {
 			return presenters.ErrorResponse(c, fiber.StatusInternalServerError, err)
 		}
+
+		if role == "student" && data != nil {
+			data.SolutionCode = ""
+		}
+
 		return presenters.SuccessResponse(c, data)
 	}
 }

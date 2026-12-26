@@ -170,6 +170,7 @@ func (s *mMaterialService) GetCourseMaterialTree(
 						Image: codeQuestion.Image,
 						Score: codeQuestion.Score,
 						Hint: codeQuestion.Hint,
+						SolutionCode: codeQuestion.SolutionCode,
 						IsActive: codeQuestion.IsActive,
 						CreatedAt: codeQuestion.CreatedAt,
 						UpdatedAt: codeQuestion.UpdatedAt,
@@ -217,6 +218,11 @@ func (s *mMaterialService) GetCourseMaterialTree(
 			applyAnswerVisibility(
 				includeAnswers,
 				essayResponses,
+			)
+
+			applyCodeSolutionVisibility(
+				includeAnswers,
+				codeQuestionResponse,
 			)
 
 			subLessons = append(
@@ -272,6 +278,17 @@ func applyAnswerVisibility(
 		responses[i].Answer3 = ""
 		responses[i].Answer4 = ""
 	}
+}
+
+func applyCodeSolutionVisibility(
+	includeAnswers bool,
+	response *dto.CourseCodeQuestionResponseDto,
+) {
+	if includeAnswers || response == nil {
+		return
+	}
+
+	response.SolutionCode = ""
 }
 
 func (s *mMaterialService) CreateMMaterial(input *models.MMaterials) (*models.MMaterials, error) {

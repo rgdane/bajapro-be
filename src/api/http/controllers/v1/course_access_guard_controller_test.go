@@ -66,6 +66,17 @@ type fakeGuardTCodeQuestionSvc struct {
 	lastCourseQueryID int64
 	runQuestionID     int64
 	runInput          *dto.CodeTestRunDto
+	codeQuestion      *models.CodeQuestion
+	codeQuestions     []models.CodeQuestion
+	codeQuestionErr   error
+}
+
+func (f *fakeGuardTCodeQuestionSvc) GetCodeQuestionByID(id int64) (*models.CodeQuestion, error) {
+	return f.codeQuestion, f.codeQuestionErr
+}
+
+func (f *fakeGuardTCodeQuestionSvc) GetCodeQuestionsBySubLessonID(subLessonID int64) ([]models.CodeQuestion, error) {
+	return f.codeQuestions, f.codeQuestionErr
 }
 
 func (f *fakeGuardTCodeQuestionSvc) GetCourseIDByCodeQuestionID(id int64) (int64, error) {
