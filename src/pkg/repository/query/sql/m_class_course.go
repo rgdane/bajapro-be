@@ -93,7 +93,13 @@ func (repo *classCourseRepository) SetStudentCourseActive(userID, courseID int64
 		"created_at": time.Now(),
 		"updated_at": assignments["updated_at"],
 	}
-	return repo.db.Model(&models.TStudentCourse{}).Create(values).Error
+	return repo.db.
+		Model(&models.TStudentCourse{}).
+		Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "user_id"}, {Name: "course_id"}},
+			DoUpdates: clause.AssignmentColumns([]string{"isactive", "deleted_at", "updated_at"}),
+		}).
+		Create(values).Error
 }
 
 func studentCourseAccessAssignments(active bool) map[string]interface{} {

@@ -235,6 +235,17 @@ func TestClassCourseSetStudentCourseActiveUpdatesAllThenInserts(t *testing.T) {
 			if strings.Contains(insert, "null") != wantNullDeletedAt {
 				t.Fatalf("deleted_at null expectation=%t; SQL:\n%s", wantNullDeletedAt, insert)
 			}
+			if !strings.Contains(insert, `on conflict ("user_id","course_id")`) {
+				t.Fatalf("insert must upsert on ON CONFLICT (user_id, course_id); SQL:\n%s", insert)
+			}
+			if !strings.Contains(insert, "do update set") {
+				t.Fatalf("insert must upsert with DO UPDATE to survive races; SQL:\n%s", insert)
+			}
+			for _, col := range []string{"isactive", "deleted_at", "updated_at"} {
+				if !strings.Contains(insert, col) {
+					t.Fatalf("upsert DO UPDATE must set %s; SQL:\n%s", col, insert)
+				}
+			}
 		})
 	}
 }
