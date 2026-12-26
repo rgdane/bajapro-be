@@ -172,7 +172,7 @@ func TestStudentCourseAccessAssignments(t *testing.T) {
 	}
 }
 
-func TestClassCourseSetStudentCourseActiveNeverDeletes(t *testing.T) {
+func TestClassCourseSetStudentCourseActiveUpdatesAllThenInserts(t *testing.T) {
 	for _, tt := range []struct {
 		name   string
 		active bool
@@ -188,18 +188,36 @@ func TestClassCourseSetStudentCourseActiveNeverDeletes(t *testing.T) {
 			}
 
 			got := cap.joined()
-			if !strings.Contains(got, `from "t_student_course"`) {
-				t.Fatalf("expected find on t_student_course; SQL:\n%s", got)
+			if !strings.Contains(got, `update "t_student_course"`) {
+				t.Fatalf("expected update on all t_student_course matches; SQL:\n%s", got)
 			}
 			if !strings.Contains(got, `insert into "t_student_course"`) {
-				t.Fatalf("expected find-or-create insert; SQL:\n%s", got)
+				t.Fatalf("expected insert when update affects zero rows; SQL:\n%s", got)
+			}
+			if strings.Contains(got, "limit") {
+				t.Fatalf("update must target all matching rows, not LIMIT 1; SQL:\n%s", got)
 			}
 			if strings.Contains(got, "delete from") {
 				t.Fatalf("SetStudentCourseActive must not delete rows; SQL:\n%s", got)
 			}
 
+			stmts := cap.statements()
+			if len(stmts) < 2 {
+				t.Fatalf("expected update then insert statements, got %d; SQL:\n%s", len(stmts), got)
+			}
+			update := strings.ToLower(stmts[0])
+			if !strings.Contains(update, `update "t_student_course"`) {
+				t.Fatalf("first statement must be the update; SQL:\n%s", update)
+			}
+			if !strings.Contains(update, "user_id = 11") || !strings.Contains(update, "course_id = 22") {
+				t.Fatalf("update must filter by user_id/course_id; SQL:\n%s", update)
+			}
+			if !strings.Contains(update, "isactive") || !strings.Contains(update, "deleted_at") {
+				t.Fatalf("update must set isactive/deleted_at; SQL:\n%s", update)
+			}
+
 			var insert string
-			for _, stmt := range cap.statements() {
+			for _, stmt := range stmts {
 				lower := strings.ToLower(stmt)
 				if strings.Contains(lower, `insert into "t_student_course"`) {
 					insert = lower

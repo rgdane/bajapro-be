@@ -73,21 +73,16 @@ func (repo *classCourseRepository) ListStudentIDsByClassID(classID int64) ([]int
 }
 
 func (repo *classCourseRepository) SetStudentCourseActive(userID, courseID int64, active bool) error {
-	var existing models.TStudentCourse
+	assignments := studentCourseAccessAssignments(active)
 	result := repo.db.
+		Model(&models.TStudentCourse{}).
 		Where("user_id = ? AND course_id = ?", userID, courseID).
-		Limit(1).
-		Find(&existing)
+		Updates(assignments)
 	if result.Error != nil {
 		return result.Error
 	}
-
-	assignments := studentCourseAccessAssignments(active)
 	if result.RowsAffected > 0 {
-		return repo.db.
-			Model(&models.TStudentCourse{}).
-			Where("id = ?", existing.ID).
-			Updates(assignments).Error
+		return nil
 	}
 
 	values := map[string]interface{}{
