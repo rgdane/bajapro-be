@@ -14,35 +14,6 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
-func ensureStudentCourseAccess(
-	cn *container.AppContainer,
-	role string,
-	userID int64,
-	courseID int64,
-) error {
-	if role != "student" {
-		return nil
-	}
-
-	ok, err := cn.ClassCourseHandler.
-		IsCourseAccessibleToStudentHandler(
-			userID,
-			courseID,
-		)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return domain_err.ErrAksesDitolak
-	}
-
-	return cn.ClassCourseHandler.
-		EnsureStudentEnrolledHandler(
-			userID,
-			courseID,
-		)
-}
-
 func GetCourseMaterialTree(
 	cn *container.AppContainer,
 ) fiber.Handler {
@@ -73,7 +44,14 @@ func GetCourseMaterialTree(
 			)
 		}
 
-		role, _ := c.Locals("role").(string)
+		role, ok := c.Locals("role").(string)
+		if !ok || role == "" {
+			return presenters.ErrorResponse(
+				c,
+				fiber.StatusForbidden,
+				domain_err.ErrAksesDitolak,
+			)
+		}
 		userID, _ := c.Locals("user_id").(int64)
 		if err := ensureStudentCourseAccess(cn, role, userID, courseID); err != nil {
 			return presenters.ErrorResponse(c, resourceErrorStatus(err), err)

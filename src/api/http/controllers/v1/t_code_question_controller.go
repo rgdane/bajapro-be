@@ -3,10 +3,12 @@
 package controllers
 
 import (
+	"errors"
 	"jk-api/api/http/controllers/v1/dto"
 	"jk-api/api/http/presenters"
 	"jk-api/internal/container"
 	"jk-api/internal/errors/domain_err"
+	"jk-api/internal/errors/gorm_err"
 	"strconv"
 
 	"github.com/gofiber/fiber/v2"
@@ -112,8 +114,6 @@ func RunCodeTest(cn *container.AppContainer) fiber.Handler {
 			)
 		}
 
-		input.CodeQuestionID = questionID
-
 		if err := c.BodyParser(&input); err != nil {
 			return presenters.ErrorResponseWithMessage(
 				c,
@@ -122,7 +122,16 @@ func RunCodeTest(cn *container.AppContainer) fiber.Handler {
 			)
 		}
 
-		role, _ := c.Locals("role").(string)
+		input.CodeQuestionID = questionID
+
+		role, ok := c.Locals("role").(string)
+		if !ok || role == "" {
+			return presenters.ErrorResponse(
+				c,
+				fiber.StatusForbidden,
+				domain_err.ErrAksesDitolak,
+			)
+		}
 		userID, _ := c.Locals("user_id").(int64)
 		if role == "student" {
 			courseID, err := cn.TCodeQuestionHandler.
@@ -141,6 +150,27 @@ func RunCodeTest(cn *container.AppContainer) fiber.Handler {
 					err,
 				)
 			}
+
+			student, err := cn.UserHandler.
+				GetUserByIDHandler(
+					userID,
+					dto.UserFilterDto{},
+				)
+			if err != nil {
+				if errors.Is(err, gorm_err.ErrDataTidakDitemukan) {
+					return presenters.ErrorResponse(
+						c,
+						fiber.StatusForbidden,
+						domain_err.ErrAksesDitolak,
+					)
+				}
+				return presenters.ErrorResponse(
+					c,
+					fiber.StatusInternalServerError,
+					err,
+				)
+			}
+			input.User = student.Email
 		}
 
 		result, err := cn.TCodeQuestionHandler.RunCodeTestHandler(&input)
@@ -170,7 +200,14 @@ func SubmitCodeTest(cn *container.AppContainer) fiber.Handler {
 			)
 		}
 
-		role, _ := c.Locals("role").(string)
+		role, ok := c.Locals("role").(string)
+		if !ok || role == "" {
+			return presenters.ErrorResponse(
+				c,
+				fiber.StatusForbidden,
+				domain_err.ErrAksesDitolak,
+			)
+		}
 		if role == "student" {
 			courseID, err := cn.TCodeQuestionHandler.
 				GetCourseIDByCodeQuestionIDHandler(input.CodeQuestionID)
