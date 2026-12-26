@@ -22,9 +22,9 @@ type TStudentCourseService interface {
 	GetMyCourse(userID int64, filter dto.TStudentCourseFilterDto) ([]models.TStudentCourse, error)
 	GetTStudentCourseByID(id int64, filter dto.TStudentCourseFilterDto, userID int64) (*models.TStudentCourse, error)
 	FindLeaderboard(
-    courseID int64,
-    classID *int64,
-) ([]models.Leaderboard, error)
+		courseID int64,
+		classID *int64,
+	) ([]models.Leaderboard, error)
 	GetDashboard(userID int64) (*dto.DashboardResponseDto, error)
 	GetCourseProgress(
 		studentID int64,
@@ -151,15 +151,32 @@ func (s *tStudentCourseService) GetMyCourse(userID int64, filter dto.TStudentCou
 		return nil, err
 	}
 
-	for _, courseID := range activeCourseIDs {
-		if err := s.classCourseService.EnsureStudentEnrolled(userID, courseID); err != nil {
-			return nil, err
-		}
-	}
-
 	data, err := s.repo.FindMyCourse(userID)
 	if err != nil {
 		return nil, gorm_err.TranslateGormError(err)
+	}
+
+	existing := make(map[int64]struct{}, len(data))
+	for _, course := range data {
+		existing[course.CourseID] = struct{}{}
+	}
+
+	ensured := false
+	for _, courseID := range activeCourseIDs {
+		if _, ok := existing[courseID]; ok {
+			continue
+		}
+		if err := s.classCourseService.EnsureStudentEnrolled(userID, courseID); err != nil {
+			return nil, err
+		}
+		ensured = true
+	}
+
+	if ensured {
+		data, err = s.repo.FindMyCourse(userID)
+		if err != nil {
+			return nil, gorm_err.TranslateGormError(err)
+		}
 	}
 
 	return filterMyCoursesByAllowedIDs(data, activeCourseIDs), nil
@@ -184,16 +201,16 @@ func filterMyCoursesByAllowedIDs(
 }
 
 func (s *tStudentCourseService) FindLeaderboard(
-    courseID int64,
-    classID *int64,
+	courseID int64,
+	classID *int64,
 ) ([]models.Leaderboard, error) {
 
-    data, err := s.repo.FindLeaderboard(courseID, classID)
-    if err != nil {
-        return nil, gorm_err.TranslateGormError(err)
-    }
+	data, err := s.repo.FindLeaderboard(courseID, classID)
+	if err != nil {
+		return nil, gorm_err.TranslateGormError(err)
+	}
 
-    return data, nil
+	return data, nil
 }
 
 func (s *tStudentCourseService) GetDashboard(userID int64) (*dto.DashboardResponseDto, error) {
@@ -425,7 +442,6 @@ func (s *tStudentCourseService) GetDashboard(userID int64) (*dto.DashboardRespon
 	}
 
 	//----------------------------------------
-
 
 	//----------------------------------------
 

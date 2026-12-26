@@ -78,10 +78,12 @@ func (s *fakeMyCourseClassCourseService) EnsureStudentEnrolled(userID, courseID 
 
 type fakeMyCourseRepo struct {
 	sql.TStudentCourseRepository
-	store *myCourseStore
+	store     *myCourseStore
+	findCalls int
 }
 
 func (r *fakeMyCourseRepo) FindMyCourse(userID int64) ([]models.TStudentCourse, error) {
+	r.findCalls++
 	return r.store.find(userID), nil
 }
 
@@ -135,6 +137,72 @@ func TestGetMyCourseDerivesFromClassMapping(t *testing.T) {
 	}
 	if len(classCourse.ensured) != 1 || classCourse.ensured[0] != 1 {
 		t.Fatalf("EnsureStudentEnrolled calls = %v, want [1]", classCourse.ensured)
+	}
+}
+
+func TestGetMyCourseSteadyStateSkipsEnrollmentWrites(t *testing.T) {
+	classID := int64(10)
+	store := &myCourseStore{rows: []models.TStudentCourse{
+		{UserID: 100, CourseID: 1, IsActive: true},
+	}}
+	classCourse := &fakeMyCourseClassCourseService{
+		mapping: map[int64][]int64{10: {1}},
+		store:   store,
+	}
+	repo := &fakeMyCourseRepo{store: store}
+	service := newMyCourseTestService(
+		&fakeMyCourseUserRepo{users: map[int64]*models.User{
+			100: {ID: 100, Role: models.RoleStudent, ClassID: &classID},
+		}},
+		repo,
+		classCourse,
+	)
+
+	got, err := service.GetMyCourse(100, dto.TStudentCourseFilterDto{})
+	if err != nil {
+		t.Fatalf("GetMyCourse() error = %v", err)
+	}
+	if len(got) != 1 || got[0].CourseID != 1 {
+		t.Fatalf("GetMyCourse() = %+v, want course 1", got)
+	}
+	if len(classCourse.ensured) != 0 {
+		t.Fatalf("EnsureStudentEnrolled calls = %v, want none in steady state", classCourse.ensured)
+	}
+	if repo.findCalls != 1 {
+		t.Fatalf("FindMyCourse calls = %d, want 1 without ensured rows", repo.findCalls)
+	}
+}
+
+func TestGetMyCourseEnsuresOnlyMissingMappings(t *testing.T) {
+	classID := int64(10)
+	store := &myCourseStore{rows: []models.TStudentCourse{
+		{UserID: 100, CourseID: 1, IsActive: true},
+	}}
+	classCourse := &fakeMyCourseClassCourseService{
+		mapping: map[int64][]int64{10: {1, 2}},
+		store:   store,
+	}
+	repo := &fakeMyCourseRepo{store: store}
+	service := newMyCourseTestService(
+		&fakeMyCourseUserRepo{users: map[int64]*models.User{
+			100: {ID: 100, Role: models.RoleStudent, ClassID: &classID},
+		}},
+		repo,
+		classCourse,
+	)
+
+	got, err := service.GetMyCourse(100, dto.TStudentCourseFilterDto{})
+	if err != nil {
+		t.Fatalf("GetMyCourse() error = %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("GetMyCourse() = %+v, want courses 1 and 2", got)
+	}
+	if len(classCourse.ensured) != 1 || classCourse.ensured[0] != 2 {
+		t.Fatalf("EnsureStudentEnrolled calls = %v, want [2]", classCourse.ensured)
+	}
+	if repo.findCalls != 2 {
+		t.Fatalf("FindMyCourse calls = %d, want 1 initial + 1 refresh", repo.findCalls)
 	}
 }
 
