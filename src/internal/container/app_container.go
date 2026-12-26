@@ -10,6 +10,7 @@ type AppContainer struct {
 	MLevelHandler           *handlers.MLevelHandler
 	UserHandler             *handlers.UserHandler
 	MClassHandler           *handlers.MClassHandler
+	ClassCourseHandler      *handlers.MClassCourseHandler
 	MBadgeSettingsHandler   *handlers.MBadgeSettingsHandler
 	MCourseHandler          *handlers.MCourseHandler
 	MLessonHandler          *handlers.MLessonHandler
@@ -32,6 +33,7 @@ func NewAppContainer() *AppContainer {
 		MLevelHandler:           InitMLevelContainer(),
 		UserHandler:             InitUserContainer(),
 		MClassHandler:           InitMClassContainer(),
+		ClassCourseHandler:      InitMClassCourseContainer(),
 		MBadgeSettingsHandler:   InitMBadgeSettingsContainer(),
 		MCourseHandler:          InitMCourseContainer(),
 		MLessonHandler:          InitMLessonContainer(),
