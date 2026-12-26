@@ -7,11 +7,41 @@ import (
 	"jk-api/api/http/controllers/v1/dto"
 	"jk-api/api/http/presenters"
 	"jk-api/internal/container"
+	"jk-api/internal/errors/domain_err"
 	"jk-api/internal/helper"
 	"strconv"
 
 	"github.com/gofiber/fiber/v2"
 )
+
+func ensureStudentCourseAccess(
+	cn *container.AppContainer,
+	role string,
+	userID int64,
+	courseID int64,
+) error {
+	if role != "student" {
+		return nil
+	}
+
+	ok, err := cn.ClassCourseHandler.
+		IsCourseAccessibleToStudentHandler(
+			userID,
+			courseID,
+		)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return domain_err.ErrAksesDitolak
+	}
+
+	return cn.ClassCourseHandler.
+		EnsureStudentEnrolledHandler(
+			userID,
+			courseID,
+		)
+}
 
 func GetCourseMaterialTree(
 	cn *container.AppContainer,
@@ -41,6 +71,12 @@ func GetCourseMaterialTree(
 				fiber.StatusBadRequest,
 				"Invalid level id",
 			)
+		}
+
+		role, _ := c.Locals("role").(string)
+		userID, _ := c.Locals("user_id").(int64)
+		if err := ensureStudentCourseAccess(cn, role, userID, courseID); err != nil {
+			return presenters.ErrorResponse(c, resourceErrorStatus(err), err)
 		}
 
 		result, err := cn.MMaterialHandler.
@@ -176,7 +212,7 @@ func BulkCreateMMaterials(cn *container.AppContainer) fiber.Handler {
 		if len(input.Data) == 0 {
 			return presenters.ErrorResponseWithMessage(c, fiber.StatusBadRequest, "No data provided")
 		}
-		
+
 		createdMMaterials, err := cn.MMaterialHandler.BulkCreateMMaterialsHandler(&input)
 		if err != nil {
 			return presenters.ErrorResponse(c, fiber.StatusInternalServerError, err)

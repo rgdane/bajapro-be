@@ -24,6 +24,7 @@ type TCodeQuestionService interface {
 	WithTx(tx *gorm.DB) TCodeQuestionService
 	GetCodeQuestionsBySubLessonID(subLessonID int64) ([]models.CodeQuestion, error)
 	GetCodeQuestionByID(id int64) (*models.CodeQuestion, error)
+	GetCourseIDByCodeQuestionID(id int64) (int64, error)
 	CreateCodeQuestion(data *models.CodeQuestion) (*models.CodeQuestion, error)
 	UpdateCodeQuestion(id int64, updates map[string]interface{}) (*models.CodeQuestion, error)
 	DeleteCodeQuestion(id int64) error
@@ -121,6 +122,17 @@ func (s *tCodeQuestionService) GetCodeQuestionByID(id int64) (*models.CodeQuesti
 		return nil, gorm_err.TranslateGormError(err)
 	}
 	return data, nil
+}
+
+func (s *tCodeQuestionService) GetCourseIDByCodeQuestionID(id int64) (int64, error) {
+	data, err := s.GetCodeQuestionByID(id)
+	if err != nil {
+		return 0, err
+	}
+	if data.SubLesson == nil || data.SubLesson.Lesson == nil {
+		return 0, fmt.Errorf("soal tidak terhubung dengan course")
+	}
+	return data.SubLesson.Lesson.CourseID, nil
 }
 
 func (s *tCodeQuestionService) UpdateCodeQuestion(id int64, updates map[string]interface{}) (*models.CodeQuestion, error) {

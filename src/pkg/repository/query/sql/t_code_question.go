@@ -124,7 +124,7 @@ func (repo *tCodeQuestionRepository) FindTCodeQuestionByID(id int64) (*models.Co
 		WithWhere(func(db *gorm.DB) *gorm.DB {
 			return db.Where("id = ?", id)
 		}).
-		WithPreloads("CodeAnswers", "EssayQuestions", "CodeHistoryLogs").
+		WithPreloads("SubLesson.Lesson", "CodeAnswers", "EssayQuestions", "CodeHistoryLogs").
 		FindOne()
 }
 

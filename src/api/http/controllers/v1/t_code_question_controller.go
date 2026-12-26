@@ -6,6 +6,7 @@ import (
 	"jk-api/api/http/controllers/v1/dto"
 	"jk-api/api/http/presenters"
 	"jk-api/internal/container"
+	"jk-api/internal/errors/domain_err"
 	"strconv"
 
 	"github.com/gofiber/fiber/v2"
@@ -121,6 +122,27 @@ func RunCodeTest(cn *container.AppContainer) fiber.Handler {
 			)
 		}
 
+		role, _ := c.Locals("role").(string)
+		userID, _ := c.Locals("user_id").(int64)
+		if role == "student" {
+			courseID, err := cn.TCodeQuestionHandler.
+				GetCourseIDByCodeQuestionIDHandler(questionID)
+			if err != nil {
+				return presenters.ErrorResponse(
+					c,
+					resourceErrorStatus(err),
+					err,
+				)
+			}
+			if err := ensureStudentCourseAccess(cn, role, userID, courseID); err != nil {
+				return presenters.ErrorResponse(
+					c,
+					resourceErrorStatus(err),
+					err,
+				)
+			}
+		}
+
 		result, err := cn.TCodeQuestionHandler.RunCodeTestHandler(&input)
 		if err != nil {
 			return presenters.ErrorResponse(
@@ -146,6 +168,33 @@ func SubmitCodeTest(cn *container.AppContainer) fiber.Handler {
 				fiber.StatusBadRequest,
 				"Invalid request",
 			)
+		}
+
+		role, _ := c.Locals("role").(string)
+		if role == "student" {
+			courseID, err := cn.TCodeQuestionHandler.
+				GetCourseIDByCodeQuestionIDHandler(input.CodeQuestionID)
+			if err != nil {
+				return presenters.ErrorResponse(
+					c,
+					resourceErrorStatus(err),
+					err,
+				)
+			}
+			if courseID != input.CourseID {
+				return presenters.ErrorResponse(
+					c,
+					fiber.StatusForbidden,
+					domain_err.ErrAksesDitolak,
+				)
+			}
+			if err := ensureStudentCourseAccess(cn, role, userID, input.CourseID); err != nil {
+				return presenters.ErrorResponse(
+					c,
+					resourceErrorStatus(err),
+					err,
+				)
+			}
 		}
 
 		result, err := cn.TCodeQuestionHandler.SubmitCodeTestHandler(
