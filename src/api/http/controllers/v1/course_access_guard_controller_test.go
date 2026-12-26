@@ -22,13 +22,18 @@ var _ services.UserService = (*fakeGuardUserSvc)(nil)
 
 type fakeGuardClassCourseSvc struct {
 	services.ClassCourseService
-	studentOK    bool
-	studentErr   error
-	enrollErr    error
-	enrollCalled bool
-	lastUserID   int64
-	lastCourseID int64
-	studentCalls int
+	studentOK         bool
+	studentErr        error
+	enrollErr         error
+	enrollCalled      bool
+	lastUserID        int64
+	lastCourseID      int64
+	studentCalls      int
+	teacherOK         bool
+	teacherErr        error
+	teacherCalls      int
+	teacherLastUserID int64
+	teacherLastCourse int64
 }
 
 func (f *fakeGuardClassCourseSvc) IsCourseAccessibleToStudent(userID, courseID int64) (bool, error) {
@@ -36,6 +41,13 @@ func (f *fakeGuardClassCourseSvc) IsCourseAccessibleToStudent(userID, courseID i
 	f.lastUserID = userID
 	f.lastCourseID = courseID
 	return f.studentOK, f.studentErr
+}
+
+func (f *fakeGuardClassCourseSvc) IsCourseAccessibleToTeacher(userID, courseID int64) (bool, error) {
+	f.teacherCalls++
+	f.teacherLastUserID = userID
+	f.teacherLastCourse = courseID
+	return f.teacherOK, f.teacherErr
 }
 
 func (f *fakeGuardClassCourseSvc) EnsureStudentEnrolled(userID, courseID int64) error {
@@ -89,13 +101,19 @@ func (f *fakeGuardUserSvc) GetUserByID(id int64, filter dto.UserFilterDto) (*mod
 
 type fakeGuardMaterialSvc struct {
 	services.MMaterialService
-	tree   []dto.CourseMaterialTreeResponseDto
-	err    error
-	called bool
+	tree           []dto.CourseMaterialTreeResponseDto
+	err            error
+	called         bool
+	includeAnswers bool
+	lastCourseID   int64
+	lastLevelID    int64
 }
 
-func (f *fakeGuardMaterialSvc) GetCourseMaterialTree(courseID, levelID int64) ([]dto.CourseMaterialTreeResponseDto, error) {
+func (f *fakeGuardMaterialSvc) GetCourseMaterialTree(courseID, levelID int64, includeAnswers bool) ([]dto.CourseMaterialTreeResponseDto, error) {
 	f.called = true
+	f.includeAnswers = includeAnswers
+	f.lastCourseID = courseID
+	f.lastLevelID = levelID
 	return f.tree, f.err
 }
 
@@ -172,6 +190,9 @@ func TestGetCourseMaterialTreeStudentMappedAllowed(t *testing.T) {
 	}
 	if !material.called {
 		t.Fatal("material tree must be loaded when access is granted")
+	}
+	if material.includeAnswers {
+		t.Fatal("student material tree must not include answer keys")
 	}
 	if !course.enrollCalled {
 		t.Fatal("EnsureStudentEnrolled must run when access is granted")

@@ -11,4 +11,5 @@ import (
 func TeacherDashboardRoute(router fiber.Router, c *container.AppContainer) {
 	app := router.Group("teacher", middleware.JWTMiddleware())
 	app.Get("/dashboard", middleware.RequireRole("teacher"), controllers.GetTeacherDashboard(c))
+	app.Get("/material-tree", middleware.RequireRole("teacher", "admin"), controllers.GetTeacherCourseMaterialTree(c))
 }
