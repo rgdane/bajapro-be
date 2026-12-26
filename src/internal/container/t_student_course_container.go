@@ -10,6 +10,11 @@ import (
 
 func InitTStudentCourseContainer() *handlers.TStudentCourseHandler {
 	repo := sql.NewTStudentCourseRepository()
+	classCourseService := services.NewClassCourseService(
+		sql.NewClassCourseRepository(),
+		sql.NewUserRepository(),
+		sql.NewMClassRepository(),
+	)
 	service := services.NewTStudentCourseService(
 		repo,
 		sql.NewMSubLessonRepository(),
@@ -23,6 +28,7 @@ func InitTStudentCourseContainer() *handlers.TStudentCourseHandler {
 		sql.NewEssayQuestionRepository(),
 		sql.NewTCodeQuestionRepository(),
 		sql.NewTCodeHistoryLogRepository(),
+		classCourseService,
 	)
 	return handlers.NewTStudentCourseHandler(service)
 }

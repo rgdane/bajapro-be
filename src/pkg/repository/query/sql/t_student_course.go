@@ -131,7 +131,7 @@ func (repo *tStudentCourseRepository) FindByID(id int64, userID int64) (*models.
 func (repo *tStudentCourseRepository) FindMyCourse(userID int64) ([]models.TStudentCourse, error) {
 	return repo.getQueryBuilder().
 		WithWhere(func(db *gorm.DB) *gorm.DB {
-			return db.Where("user_id = ?", userID) // ✅ FIX
+			return db.Where("user_id = ? AND isactive = true AND deleted_at IS NULL", userID)
 		}).
 		WithPreloads("Course", "Badge").
 		FindAll()

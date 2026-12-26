@@ -24,5 +24,4 @@ func TStudentCourseRoute(router fiber.Router, c *container.AppContainer) {
 	app.Get("/sublesson-report", controllers.GetSubLessonReport(c))
 
 	app.Get("/:id", controllers.GetTStudentCourseByID(c))
-	app.Post("/:id/enroll", controllers.EnrollCourse(c))
 }

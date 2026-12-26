@@ -8,17 +8,6 @@ import (
 	"jk-api/internal/database/models"
 )
 
-func EnrollTStudentCourseDtoToModel(userID int64, courseID int64) (*models.TStudentCourse, error) {
-	data := &models.TStudentCourse{
-		UserID: userID,
-		CourseID: courseID,
-		BadgeID: 1,
-		TotalScore: 0,
-	}
-
-	return data, nil
-}
-
 func TStudentCourseModelToResponseDto(data *models.TStudentCourse) (*dto.TStudentCourseResponseDto, error) {
 	if data == nil {
 		return nil, nil

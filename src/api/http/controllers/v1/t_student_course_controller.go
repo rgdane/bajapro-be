@@ -45,34 +45,6 @@ func GetTStudentCourseByID(cn *container.AppContainer) fiber.Handler {
 	}
 }
 
-func EnrollCourse(cn *container.AppContainer) fiber.Handler {
-	return func(c *fiber.Ctx) error {
-		userID := c.Locals("user_id").(int64)
-
-		courseID, err := strconv.ParseInt(c.Params("id"), 10, 64)
-		if err != nil {
-			return presenters.ErrorResponseWithMessage(
-				c,
-				fiber.StatusBadRequest,
-				"Invalid course id",
-			)
-		}
-
-		result, err := cn.TStudentCourseHandler.
-			EnrollTStudentCourseHandler(userID, courseID)
-
-		if err != nil {
-			return presenters.ErrorResponse(
-				c,
-				fiber.StatusInternalServerError,
-				err,
-			)
-		}
-
-		return presenters.SuccessResponse(c, result)
-	}
-}
-
 func GetLeaderboard(
 	cn *container.AppContainer,
 ) fiber.Handler {
