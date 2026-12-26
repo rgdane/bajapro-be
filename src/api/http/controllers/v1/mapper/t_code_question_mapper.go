@@ -14,6 +14,7 @@ func CreateTCodeQuestionDtoToModel(dto *dto.TCodeQuestionCreateDto) (*models.Cod
 		Image:          dto.Image,
 		Score:          dto.Score,
 		Hint:           dto.Hint,
+		SolutionCode:   dto.SolutionCode,
 	}
 
 	return data, nil
@@ -35,6 +36,9 @@ func UpdateTCodeQuestionDtoToModel(dto *dto.TCodeQuestionUpdateDto) (map[string]
 	}
 	if dto.Hint != nil {
 		payload["hint"] = *dto.Hint
+	}
+	if dto.SolutionCode != nil {
+		payload["solution_code"] = *dto.SolutionCode
 	}
 	if dto.IsActive != nil {
 		payload["isactive"] = *dto.IsActive

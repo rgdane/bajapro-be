@@ -32,6 +32,7 @@ func Migrate() {
 		&models.MSubLesson{},
 		&models.MBadgeSettings{},
 		&models.MCourse{},
+		&models.MClassCourse{},
 		&models.MMaterials{},
 		&models.TStudentCourse{},
 		&models.TStudentProgress{},
@@ -57,6 +58,9 @@ func Migrate() {
 	}
 
 	MigrateData(db)
+	if err := BackfillClassCourseAccess(db); err != nil {
+		log.Fatalf("❌ Backfill class-course gagal: %v", err)
+	}
 	EnsureManualFks(db)
 
 	log.Println("✅ Migration complete")

@@ -14,39 +14,6 @@ func NewTStudentCourseHandler(service services.TStudentCourseService) *TStudentC
 	return &TStudentCourseHandler{Service: service}
 }
 
-func (h *TStudentCourseHandler) EnrollTStudentCourseHandler(userID int64, courseID int64) (*dto.TStudentCourseResponseDto, error) {
-	db := h.Service.GetDB().Begin()
-	committed := false
-	defer func() {
-		if r := recover(); r != nil {
-			db.Rollback()
-			panic(r)
-		}
-		if !committed {
-			db.Rollback()
-		}
-	}()
-
-	TStudentCourseService := h.Service.WithTx(db)
-
-	payload, err := mapper.EnrollTStudentCourseDtoToModel(userID, courseID)
-	if err != nil {
-		return nil, err
-	}
-
-	createdData, err := TStudentCourseService.EnrollTStudentCourse(payload)
-	if err != nil {
-		return nil, err
-	}
-
-	if err := db.Commit().Error; err != nil {
-		return nil, err
-	}
-	committed = true
-
-	return mapper.TStudentCourseModelToResponseDto(createdData)
-}
-
 func (h *TStudentCourseHandler) GetTStudentCourseByIDHandler(filter dto.TStudentCourseFilterDto, userID int64, id int64) (*dto.TStudentCourseResponseDto, error) {
 	data, err := h.Service.GetTStudentCourseByID(id, filter, userID)
 	if err != nil {

@@ -18,6 +18,7 @@ type MMaterialService interface {
 	GetCourseMaterialTree(
 		courseID int64,
 		levelID int64,
+		includeAnswers bool,
 	) ([]dto.CourseMaterialTreeResponseDto, error)
 	CreateMMaterial(input *models.MMaterials) (*models.MMaterials, error)
 	UpdateMMaterial(id int64, updates map[string]interface{}) (*models.MMaterials, error)
@@ -67,6 +68,7 @@ func (s *mMaterialService) GetDB() *gorm.DB {
 func (s *mMaterialService) GetCourseMaterialTree(
 	courseID int64,
 	levelID int64,
+	includeAnswers bool,
 ) ([]dto.CourseMaterialTreeResponseDto, error) {
 	lessons, err := s.lessonRepo.
 		FindCourseMaterialTree(
@@ -168,6 +170,7 @@ func (s *mMaterialService) GetCourseMaterialTree(
 						Image: codeQuestion.Image,
 						Score: codeQuestion.Score,
 						Hint: codeQuestion.Hint,
+						SolutionCode: codeQuestion.SolutionCode,
 						IsActive: codeQuestion.IsActive,
 						CreatedAt: codeQuestion.CreatedAt,
 						UpdatedAt: codeQuestion.UpdatedAt,
@@ -212,6 +215,16 @@ func (s *mMaterialService) GetCourseMaterialTree(
 				)
 			}
 
+			applyAnswerVisibility(
+				includeAnswers,
+				essayResponses,
+			)
+
+			applyCodeSolutionVisibility(
+				includeAnswers,
+				codeQuestionResponse,
+			)
+
 			subLessons = append(
 				subLessons,
 				dto.CourseSubLessonResponseDto{
@@ -249,6 +262,33 @@ func (s *mMaterialService) GetCourseMaterialTree(
 	}
 
 	return response, nil
+}
+
+func applyAnswerVisibility(
+	includeAnswers bool,
+	responses []dto.CourseEssayQuestionResponseDto,
+) {
+	if includeAnswers {
+		return
+	}
+
+	for i := range responses {
+		responses[i].Answer = ""
+		responses[i].Answer2 = ""
+		responses[i].Answer3 = ""
+		responses[i].Answer4 = ""
+	}
+}
+
+func applyCodeSolutionVisibility(
+	includeAnswers bool,
+	response *dto.CourseCodeQuestionResponseDto,
+) {
+	if includeAnswers || response == nil {
+		return
+	}
+
+	response.SolutionCode = ""
 }
 
 func (s *mMaterialService) CreateMMaterial(input *models.MMaterials) (*models.MMaterials, error) {

@@ -111,6 +111,7 @@ type CourseCodeQuestionResponseDto struct {
 	Image        string    `json:"image"`
 	Score        int       `json:"score"`
 	Hint         string    `json:"hint"`
+	SolutionCode string    `json:"solution_code"`
 	IsActive     bool      `json:"isactive"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`

@@ -3,13 +3,40 @@
 package controllers
 
 import (
+	"errors"
 	"jk-api/api/http/controllers/v1/dto"
 	"jk-api/api/http/presenters"
 	"jk-api/internal/container"
+	"jk-api/internal/errors/domain_err"
+	"jk-api/internal/errors/gorm_err"
 	"strconv"
 
 	"github.com/gofiber/fiber/v2"
 )
+
+func scrubStudentCodeQuestion(data *dto.TCodeQuestionResponseDto) {
+	if data == nil {
+		return
+	}
+	data.SolutionCode = ""
+	data.EssayQuestions = nil
+	data.CodeAnswers = nil
+	data.CodeHistoryLogs = nil
+}
+
+func requireStudentCodeQuestionAccess(cn *container.AppContainer, role string, userID, courseID int64) error {
+	if role != "student" {
+		return nil
+	}
+	ok, err := cn.ClassCourseHandler.IsCourseAccessibleToStudentHandler(userID, courseID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return domain_err.ErrAksesDitolak
+	}
+	return nil
+}
 
 func CreateTCodeQuestions(cn *container.AppContainer) fiber.Handler {
 	return func(c *fiber.Ctx) error {
@@ -33,6 +60,26 @@ func GetTcodeQuestionsBySubLessonID(cn *container.AppContainer) fiber.Handler {
 			return presenters.ErrorResponseWithMessage(c, fiber.StatusBadRequest, "Invalid sub lesson ID")
 		}
 
+		role, ok := c.Locals("role").(string)
+		if !ok || role == "" {
+			return presenters.ErrorResponse(
+				c,
+				fiber.StatusForbidden,
+				domain_err.ErrAksesDitolak,
+			)
+		}
+
+		userID, _ := c.Locals("user_id").(int64)
+		if role == "student" {
+			courseID, err := cn.TCodeQuestionHandler.GetCourseIDBySubLessonIDHandler(subLessonID)
+			if err != nil {
+				return presenters.ErrorResponse(c, resourceErrorStatus(err), err)
+			}
+			if err := requireStudentCodeQuestionAccess(cn, role, userID, courseID); err != nil {
+				return presenters.ErrorResponse(c, resourceErrorStatus(err), err)
+			}
+		}
+
 		filter := dto.TCodeQuestionFilterDto{
 			Preload: c.Query("preload", "false") == "true",
 		}
@@ -41,6 +88,13 @@ func GetTcodeQuestionsBySubLessonID(cn *container.AppContainer) fiber.Handler {
 		if err != nil {
 			return presenters.ErrorResponse(c, fiber.StatusInternalServerError, err)
 		}
+
+		if role == "student" {
+			for i := range data {
+				scrubStudentCodeQuestion(&data[i])
+			}
+		}
+
 		return presenters.SuccessResponse(c, data)
 	}
 }
@@ -52,6 +106,26 @@ func GetTCodeQuestionByID(cn *container.AppContainer) fiber.Handler {
 			return presenters.ErrorResponseWithMessage(c, fiber.StatusBadRequest, "Invalid course ID")
 		}
 
+		role, ok := c.Locals("role").(string)
+		if !ok || role == "" {
+			return presenters.ErrorResponse(
+				c,
+				fiber.StatusForbidden,
+				domain_err.ErrAksesDitolak,
+			)
+		}
+
+		userID, _ := c.Locals("user_id").(int64)
+		if role == "student" {
+			courseID, err := cn.TCodeQuestionHandler.GetCourseIDByCodeQuestionIDHandler(id)
+			if err != nil {
+				return presenters.ErrorResponse(c, resourceErrorStatus(err), err)
+			}
+			if err := requireStudentCodeQuestionAccess(cn, role, userID, courseID); err != nil {
+				return presenters.ErrorResponse(c, resourceErrorStatus(err), err)
+			}
+		}
+
 		filter := dto.TCodeQuestionFilterDto{
 			Preload: c.Query("preload", "false") == "true",
 		}
@@ -60,6 +134,11 @@ func GetTCodeQuestionByID(cn *container.AppContainer) fiber.Handler {
 		if err != nil {
 			return presenters.ErrorResponse(c, fiber.StatusInternalServerError, err)
 		}
+
+		if role == "student" {
+			scrubStudentCodeQuestion(data)
+		}
+
 		return presenters.SuccessResponse(c, data)
 	}
 }
@@ -111,14 +190,63 @@ func RunCodeTest(cn *container.AppContainer) fiber.Handler {
 			)
 		}
 
-		input.CodeQuestionID = questionID
-
 		if err := c.BodyParser(&input); err != nil {
 			return presenters.ErrorResponseWithMessage(
 				c,
 				fiber.StatusBadRequest,
 				"Invalid request",
 			)
+		}
+
+		input.CodeQuestionID = questionID
+
+		role, ok := c.Locals("role").(string)
+		if !ok || role == "" {
+			return presenters.ErrorResponse(
+				c,
+				fiber.StatusForbidden,
+				domain_err.ErrAksesDitolak,
+			)
+		}
+		userID, _ := c.Locals("user_id").(int64)
+		if role == "student" {
+			courseID, err := cn.TCodeQuestionHandler.
+				GetCourseIDByCodeQuestionIDHandler(questionID)
+			if err != nil {
+				return presenters.ErrorResponse(
+					c,
+					resourceErrorStatus(err),
+					err,
+				)
+			}
+			if err := ensureStudentCourseAccess(cn, role, userID, courseID); err != nil {
+				return presenters.ErrorResponse(
+					c,
+					resourceErrorStatus(err),
+					err,
+				)
+			}
+
+			student, err := cn.UserHandler.
+				GetUserByIDHandler(
+					userID,
+					dto.UserFilterDto{},
+				)
+			if err != nil {
+				if errors.Is(err, gorm_err.ErrDataTidakDitemukan) {
+					return presenters.ErrorResponse(
+						c,
+						fiber.StatusForbidden,
+						domain_err.ErrAksesDitolak,
+					)
+				}
+				return presenters.ErrorResponse(
+					c,
+					fiber.StatusInternalServerError,
+					err,
+				)
+			}
+			input.User = student.Email
 		}
 
 		result, err := cn.TCodeQuestionHandler.RunCodeTestHandler(&input)
@@ -134,11 +262,28 @@ func RunCodeTest(cn *container.AppContainer) fiber.Handler {
 	}
 }
 
+func resolveStudentSubmitCourseID(derivedCourseID, requestedCourseID int64) (int64, error) {
+	if requestedCourseID <= 0 {
+		return derivedCourseID, nil
+	}
+	if derivedCourseID != requestedCourseID {
+		return 0, domain_err.ErrAksesDitolak
+	}
+	return requestedCourseID, nil
+}
+
 func SubmitCodeTest(cn *container.AppContainer) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 
 		var input dto.SubmitCodeTestDto
-		userID := c.Locals("user_id").(int64)
+		userID, ok := c.Locals("user_id").(int64)
+		if !ok {
+			return presenters.ErrorResponse(
+				c,
+				fiber.StatusForbidden,
+				domain_err.ErrAksesDitolak,
+			)
+		}
 
 		if err := c.BodyParser(&input); err != nil {
 			return presenters.ErrorResponseWithMessage(
@@ -146,6 +291,42 @@ func SubmitCodeTest(cn *container.AppContainer) fiber.Handler {
 				fiber.StatusBadRequest,
 				"Invalid request",
 			)
+		}
+
+		role, ok := c.Locals("role").(string)
+		if !ok || role == "" {
+			return presenters.ErrorResponse(
+				c,
+				fiber.StatusForbidden,
+				domain_err.ErrAksesDitolak,
+			)
+		}
+		if role == "student" {
+			courseID, err := cn.TCodeQuestionHandler.
+				GetCourseIDByCodeQuestionIDHandler(input.CodeQuestionID)
+			if err != nil {
+				return presenters.ErrorResponse(
+					c,
+					resourceErrorStatus(err),
+					err,
+				)
+			}
+			resolvedCourseID, err := resolveStudentSubmitCourseID(courseID, input.CourseID)
+			if err != nil {
+				return presenters.ErrorResponse(
+					c,
+					resourceErrorStatus(err),
+					err,
+				)
+			}
+			input.CourseID = resolvedCourseID
+			if err := ensureStudentCourseAccess(cn, role, userID, input.CourseID); err != nil {
+				return presenters.ErrorResponse(
+					c,
+					resourceErrorStatus(err),
+					err,
+				)
+			}
 		}
 
 		result, err := cn.TCodeQuestionHandler.SubmitCodeTestHandler(

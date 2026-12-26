@@ -75,6 +75,7 @@ func TestGetSubLessonReportRejectsUnauthorizedAccess(t *testing.T) {
 				nil,
 				nil,
 				nil,
+				nil,
 			)
 
 			_, err := service.GetSubLessonReport(1, 1, 5)

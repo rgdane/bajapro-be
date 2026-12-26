@@ -14,6 +14,8 @@ func MClassRoutes(router fiber.Router, c *container.AppContainer) {
 	app := router.Group("class", middleware.JWTMiddleware())
 	app.Get("/", controllers.GetMClasses(c))
 	app.Post("/", middleware.RequireRole("admin", "teacher"), controllers.CreateMClasses(c))
+	app.Get("/:id/courses", middleware.RequireRole("admin", "teacher"), controllers.GetClassCourses(c))
+	app.Put("/:id/courses", middleware.RequireRole("admin", "teacher"), controllers.SetClassCourses(c))
 	app.Get("/:id", controllers.GetMClassByID(c))
 	app.Put("/:id", middleware.RequireRole("admin", "teacher"), controllers.UpdateMClasses(c))
 	app.Delete("/:id", middleware.RequireRole("admin", "teacher"), controllers.DeleteMClasses(c))

@@ -73,6 +73,14 @@ func (h *TCodeQuestionHandler) GetTCodeQuestionHandlerByID(filter dto.TCodeQuest
 	return mapper.TCodeQuestionModelToResponseDto(data)
 }
 
+func (h *TCodeQuestionHandler) GetCourseIDByCodeQuestionIDHandler(id int64) (int64, error) {
+	return h.Service.GetCourseIDByCodeQuestionID(id)
+}
+
+func (h *TCodeQuestionHandler) GetCourseIDBySubLessonIDHandler(subLessonID int64) (int64, error) {
+	return h.Service.GetCourseIDBySubLessonID(subLessonID)
+}
+
 func (h *TCodeQuestionHandler) RunCodeTestHandler(
 	input *dto.CodeTestRunDto,
 ) (*dto.CodeTestRunResponseDto, error) {

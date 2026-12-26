@@ -19,13 +19,12 @@ import (
 type TStudentCourseService interface {
 	WithTx(tx *gorm.DB) TStudentCourseService
 
-	EnrollTStudentCourse(input *models.TStudentCourse) (*models.TStudentCourse, error)
 	GetMyCourse(userID int64, filter dto.TStudentCourseFilterDto) ([]models.TStudentCourse, error)
 	GetTStudentCourseByID(id int64, filter dto.TStudentCourseFilterDto, userID int64) (*models.TStudentCourse, error)
 	FindLeaderboard(
-    courseID int64,
-    classID *int64,
-) ([]models.Leaderboard, error)
+		courseID int64,
+		classID *int64,
+	) ([]models.Leaderboard, error)
 	GetDashboard(userID int64) (*dto.DashboardResponseDto, error)
 	GetCourseProgress(
 		studentID int64,
@@ -57,6 +56,7 @@ type tStudentCourseService struct {
 	essayQuestionRepo   sql.EssayQuestionRepository
 	codeQuestionRepo    sql.TCodeQuestionRepository
 	codeHistoryLogRepo  sql.TCodeHistoryLogRepository
+	classCourseService  ClassCourseService
 	tx                  *gorm.DB
 }
 
@@ -73,6 +73,7 @@ func NewTStudentCourseService(
 	essayQuestionRepo sql.EssayQuestionRepository,
 	codeQuestionRepo sql.TCodeQuestionRepository,
 	codeHistoryLogRepo sql.TCodeHistoryLogRepository,
+	classCourseService ClassCourseService,
 ) TStudentCourseService {
 
 	return &tStudentCourseService{
@@ -89,6 +90,7 @@ func NewTStudentCourseService(
 		essayQuestionRepo:   essayQuestionRepo,
 		codeQuestionRepo:    codeQuestionRepo,
 		codeHistoryLogRepo:  codeHistoryLogRepo,
+		classCourseService:  classCourseService,
 	}
 }
 
@@ -107,6 +109,7 @@ func (s *tStudentCourseService) WithTx(tx *gorm.DB) TStudentCourseService {
 		essayQuestionRepo:   s.essayQuestionRepo.WithTx(tx),
 		codeQuestionRepo:    s.codeQuestionRepo.WithTx(tx),
 		codeHistoryLogRepo:  s.codeHistoryLogRepo.WithTx(tx),
+		classCourseService:  s.classCourseService,
 		tx:                  tx,
 	}
 }
@@ -116,14 +119,6 @@ func (s *tStudentCourseService) GetDB() *gorm.DB {
 		return s.tx
 	}
 	return config.DB
-}
-
-func (s *tStudentCourseService) EnrollTStudentCourse(input *models.TStudentCourse) (*models.TStudentCourse, error) {
-	data, err := s.repo.EnrollCourse(input)
-	if err != nil {
-		return nil, gorm_err.TranslateGormError(err)
-	}
-	return data, nil
 }
 
 func (s *tStudentCourseService) GetTStudentCourseByID(id int64, filter dto.TStudentCourseFilterDto, userID int64) (*models.TStudentCourse, error) {
@@ -138,29 +133,84 @@ func (s *tStudentCourseService) GetTStudentCourseByID(id int64, filter dto.TStud
 	return data, nil
 }
 
-func (s *tStudentCourseService) GetMyCourse(UserID int64, filter dto.TStudentCourseFilterDto) ([]models.TStudentCourse, error) {
-	repo := s.repo
-	if filter.Preload {
-		repo = repo.WithPreloads("Course", "Badge")
+func (s *tStudentCourseService) GetMyCourse(userID int64, filter dto.TStudentCourseFilterDto) ([]models.TStudentCourse, error) {
+	user, err := s.userRepo.FindUserByID(userID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return []models.TStudentCourse{}, nil
+		}
+		return nil, gorm_err.TranslateGormError(err)
 	}
-	data, err := repo.FindMyCourse(UserID)
+
+	if user.Role != models.RoleStudent || user.ClassID == nil {
+		return []models.TStudentCourse{}, nil
+	}
+
+	activeCourseIDs, err := s.classCourseService.GetClassCourseIDs(*user.ClassID)
+	if err != nil {
+		return nil, err
+	}
+
+	data, err := s.repo.FindMyCourse(userID)
 	if err != nil {
 		return nil, gorm_err.TranslateGormError(err)
 	}
-	return data, nil
+
+	existing := make(map[int64]struct{}, len(data))
+	for _, course := range data {
+		existing[course.CourseID] = struct{}{}
+	}
+
+	ensured := false
+	for _, courseID := range activeCourseIDs {
+		if _, ok := existing[courseID]; ok {
+			continue
+		}
+		if err := s.classCourseService.EnsureStudentEnrolled(userID, courseID); err != nil {
+			return nil, err
+		}
+		ensured = true
+	}
+
+	if ensured {
+		data, err = s.repo.FindMyCourse(userID)
+		if err != nil {
+			return nil, gorm_err.TranslateGormError(err)
+		}
+	}
+
+	return filterMyCoursesByAllowedIDs(data, activeCourseIDs), nil
+}
+
+func filterMyCoursesByAllowedIDs(
+	courses []models.TStudentCourse,
+	allowedIDs []int64,
+) []models.TStudentCourse {
+	allowed := make(map[int64]struct{}, len(allowedIDs))
+	for _, id := range allowedIDs {
+		allowed[id] = struct{}{}
+	}
+
+	filtered := make([]models.TStudentCourse, 0, len(courses))
+	for _, course := range courses {
+		if _, ok := allowed[course.CourseID]; ok {
+			filtered = append(filtered, course)
+		}
+	}
+	return filtered
 }
 
 func (s *tStudentCourseService) FindLeaderboard(
-    courseID int64,
-    classID *int64,
+	courseID int64,
+	classID *int64,
 ) ([]models.Leaderboard, error) {
 
-    data, err := s.repo.FindLeaderboard(courseID, classID)
-    if err != nil {
-        return nil, gorm_err.TranslateGormError(err)
-    }
+	data, err := s.repo.FindLeaderboard(courseID, classID)
+	if err != nil {
+		return nil, gorm_err.TranslateGormError(err)
+	}
 
-    return data, nil
+	return data, nil
 }
 
 func (s *tStudentCourseService) GetDashboard(userID int64) (*dto.DashboardResponseDto, error) {
@@ -392,7 +442,6 @@ func (s *tStudentCourseService) GetDashboard(userID int64) (*dto.DashboardRespon
 	}
 
 	//----------------------------------------
-
 
 	//----------------------------------------
 

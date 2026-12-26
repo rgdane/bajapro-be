@@ -124,7 +124,7 @@ func (repo *tCodeQuestionRepository) FindTCodeQuestionByID(id int64) (*models.Co
 		WithWhere(func(db *gorm.DB) *gorm.DB {
 			return db.Where("id = ?", id)
 		}).
-		WithPreloads("CodeAnswers", "EssayQuestions", "CodeHistoryLogs").
+		WithPreloads("SubLesson.Lesson", "CodeAnswers", "EssayQuestions", "CodeHistoryLogs").
 		FindOne()
 }
 
@@ -135,6 +135,25 @@ func (repo *tCodeQuestionRepository) FindTCodeQuestionsBySubLessonID(subLessonID
 		}).
 		WithPreloads("SubLesson", "CodeAnswers", "EssayQuestions", "CodeHistoryLogs").
 		FindAll()
+}
+
+func (repo *tCodeQuestionRepository) FindCourseIDBySubLessonID(subLessonID int64) (int64, error) {
+	var row struct {
+		CourseID int64
+	}
+	result := repo.db.
+		Table("m_sub_lesson").
+		Select("m_lesson.course_id").
+		Joins("JOIN m_lesson ON m_lesson.id = m_sub_lesson.lesson_id").
+		Where("m_sub_lesson.id = ?", subLessonID).
+		Scan(&row)
+	if result.Error != nil {
+		return 0, result.Error
+	}
+	if result.RowsAffected == 0 {
+		return 0, gorm.ErrRecordNotFound
+	}
+	return row.CourseID, nil
 }
 
 func (repo *tCodeQuestionRepository) UpdateTCodeQuestion(id int64, updates map[string]interface{}) (*models.CodeQuestion, error) {

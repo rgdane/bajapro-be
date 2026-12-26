@@ -19,10 +19,12 @@ func NewMMaterialHandler(service services.MMaterialService) *MMaterialHandler {
 func (h *MMaterialHandler) GetCourseMaterialTreeHandler(
 	courseID int64,
 	levelID int64,
+	includeAnswers bool,
 ) ([]dto.CourseMaterialTreeResponseDto, error) {
 	return h.Service.GetCourseMaterialTree(
 		courseID,
 		levelID,
+		includeAnswers,
 	)
 }
 
