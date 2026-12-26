@@ -174,22 +174,11 @@ func (s *classCourseService) IsCourseAccessibleToTeacher(userID, courseID int64)
 		return false, nil
 	}
 
-	classes, err := s.classRepo.WithWhere("school_id = ?", *user.SchoolID).FindMClass()
+	ok, err := s.classCourseRepo.ExistsCourseInSchool(courseID, *user.SchoolID)
 	if err != nil {
 		return false, gorm_err.TranslateGormError(err)
 	}
-
-	for _, class := range classes {
-		rows, err := s.classCourseRepo.ListByClassID(class.ID)
-		if err != nil {
-			return false, gorm_err.TranslateGormError(err)
-		}
-		if containsCourse(rows, courseID) {
-			return true, nil
-		}
-	}
-
-	return false, nil
+	return ok, nil
 }
 
 func (s *classCourseService) EnsureStudentEnrolled(userID, courseID int64) error {

@@ -43,6 +43,16 @@ func (repo *classCourseRepository) Exists(classID, courseID int64) (bool, error)
 	return count > 0, err
 }
 
+func (repo *classCourseRepository) ExistsCourseInSchool(courseID, schoolID int64) (bool, error) {
+	var count int64
+	err := repo.db.
+		Table("m_class_course AS cc").
+		Joins("JOIN m_class c ON c.id = cc.class_id").
+		Where("cc.course_id = ? AND c.school_id = ? AND cc.isactive = true AND c.isactive = true", courseID, schoolID).
+		Count(&count).Error
+	return count > 0, err
+}
+
 func (repo *classCourseRepository) Upsert(classID, courseID int64, active bool) error {
 	now := time.Now()
 	row := map[string]interface{}{

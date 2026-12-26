@@ -17,9 +17,9 @@ type captureLogger struct {
 	query []string
 }
 
-func (l *captureLogger) LogMode(logger.LogLevel) logger.Interface { return l }
-func (l *captureLogger) Info(context.Context, string, ...interface{}) {}
-func (l *captureLogger) Warn(context.Context, string, ...interface{}) {}
+func (l *captureLogger) LogMode(logger.LogLevel) logger.Interface      { return l }
+func (l *captureLogger) Info(context.Context, string, ...interface{})  {}
+func (l *captureLogger) Warn(context.Context, string, ...interface{})  {}
 func (l *captureLogger) Error(context.Context, string, ...interface{}) {}
 func (l *captureLogger) Trace(_ context.Context, _ time.Time, fc func() (string, int64), _ error) {
 	sql, _ := fc()
@@ -112,6 +112,28 @@ func TestClassCourseExistsQueriesPair(t *testing.T) {
 	}
 	if !strings.Contains(got, "class_id = 3") || !strings.Contains(got, "course_id = 4") {
 		t.Fatalf("expected class_id/course_id filter; SQL:\n%s", got)
+	}
+}
+
+func TestClassCourseExistsCourseInSchoolJoinsActiveClass(t *testing.T) {
+	repo, cap := newDryRunClassCourseRepo(t)
+
+	if _, err := repo.ExistsCourseInSchool(4, 9); err != nil {
+		t.Fatalf("ExistsCourseInSchool() error = %v", err)
+	}
+
+	got := cap.joined()
+	if !strings.Contains(got, "from m_class_course as cc") {
+		t.Fatalf("expected query on m_class_course alias cc; SQL:\n%s", got)
+	}
+	if !strings.Contains(got, "join m_class c") {
+		t.Fatalf("expected join with m_class; SQL:\n%s", got)
+	}
+	if !strings.Contains(got, "cc.course_id = 4") || !strings.Contains(got, "c.school_id = 9") {
+		t.Fatalf("expected course/school filters; SQL:\n%s", got)
+	}
+	if !strings.Contains(got, "cc.isactive = true") || !strings.Contains(got, "c.isactive = true") {
+		t.Fatalf("expected active filters on both tables; SQL:\n%s", got)
 	}
 }
 
