@@ -58,6 +58,7 @@ func Migrate() {
 	}
 
 	MigrateData(db)
+	BackfillClassCourseAccess(db)
 	EnsureManualFks(db)
 
 	log.Println("✅ Migration complete")
