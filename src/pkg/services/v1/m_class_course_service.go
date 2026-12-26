@@ -70,6 +70,10 @@ func (s *classCourseService) SetClassCourses(
 			return gorm_err.TranslateGormError(err)
 		}
 
+		if !class.IsActive {
+			return fmt.Errorf("kelas tidak aktif")
+		}
+
 		if !isAdmin {
 			actor, err := userRepo.FindUserByID(actorID)
 			if err != nil {
@@ -136,6 +140,17 @@ func (s *classCourseService) IsCourseAccessibleToStudent(userID, courseID int64)
 	}
 
 	if user.Role != models.RoleStudent || user.ClassID == nil {
+		return false, nil
+	}
+
+	class, err := s.classRepo.FindMClassByID(*user.ClassID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return false, nil
+		}
+		return false, gorm_err.TranslateGormError(err)
+	}
+	if class == nil || !class.IsActive {
 		return false, nil
 	}
 

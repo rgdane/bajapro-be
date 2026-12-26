@@ -19,9 +19,10 @@ type fakeEnrollment struct {
 }
 
 type fakeClassCourseRepo struct {
-	mappings    map[int64]map[int64]bool
-	enrollments []*fakeEnrollment
-	students    map[int64][]int64
+	mappings     map[int64]map[int64]bool
+	classSchools map[int64]int64
+	enrollments  []*fakeEnrollment
+	students     map[int64][]int64
 }
 
 func newFakeClassCourseRepo() *fakeClassCourseRepo {
@@ -53,6 +54,18 @@ func (r *fakeClassCourseRepo) ListByClassID(classID int64) ([]models.MClassCours
 func (r *fakeClassCourseRepo) Exists(classID, courseID int64) (bool, error) {
 	_, ok := r.mappings[classID][courseID]
 	return ok, nil
+}
+
+func (r *fakeClassCourseRepo) ExistsCourseInSchool(courseID, schoolID int64) (bool, error) {
+	for classID, courses := range r.mappings {
+		if r.classSchools[classID] != schoolID {
+			continue
+		}
+		if courses[courseID] {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func (r *fakeClassCourseRepo) Upsert(classID, courseID int64, active bool) error {
@@ -196,7 +209,7 @@ func TestSetClassCoursesIsIdempotent(t *testing.T) {
 	classCourseRepo := newFakeClassCourseRepo()
 	classCourseRepo.students[10] = []int64{100, 101}
 	classRepo := &fakeClassRepo{classes: map[int64]*models.MClass{
-		10: {ID: 10, SchoolID: 1},
+		10: {ID: 10, SchoolID: 1, IsActive: true},
 	}}
 	service := newFakeClassCourseService(classCourseRepo, &fakeUserRepo{}, classRepo)
 
@@ -226,7 +239,7 @@ func TestSetClassCoursesDisablesRemovedCourseAndKeepsScores(t *testing.T) {
 		{userID: 100, courseID: 2, active: true, totalScore: 55},
 	}
 	classRepo := &fakeClassRepo{classes: map[int64]*models.MClass{
-		10: {ID: 10, SchoolID: 1},
+		10: {ID: 10, SchoolID: 1, IsActive: true},
 	}}
 	service := newFakeClassCourseService(classCourseRepo, &fakeUserRepo{}, classRepo)
 
@@ -262,7 +275,10 @@ func TestIsCourseAccessibleToStudent(t *testing.T) {
 		2: {ID: 2, Role: models.RoleTeacher, ClassID: &classID},
 		3: {ID: 3, Role: models.RoleStudent},
 	}}
-	service := newFakeClassCourseService(classCourseRepo, userRepo, &fakeClassRepo{})
+	classRepo := &fakeClassRepo{classes: map[int64]*models.MClass{
+		10: {ID: 10, SchoolID: 1, IsActive: true},
+	}}
+	service := newFakeClassCourseService(classCourseRepo, userRepo, classRepo)
 
 	accessible, err := service.IsCourseAccessibleToStudent(1, 7)
 	if err != nil {
@@ -293,15 +309,73 @@ func TestIsCourseAccessibleToStudent(t *testing.T) {
 	}
 }
 
+func TestIsCourseAccessibleToStudentRejectsInactiveClass(t *testing.T) {
+	tests := []struct {
+		name   string
+		class  *models.MClass
+		exists bool
+	}{
+		{name: "inactive class", class: &models.MClass{ID: 10, SchoolID: 1, IsActive: false}, exists: true},
+		{name: "missing class", exists: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			classID := int64(10)
+			classCourseRepo := newFakeClassCourseRepo()
+			classCourseRepo.mappings[10] = map[int64]bool{7: true}
+			classes := map[int64]*models.MClass{}
+			if tt.exists {
+				classes[10] = tt.class
+			}
+			service := newFakeClassCourseService(
+				classCourseRepo,
+				&fakeUserRepo{users: map[int64]*models.User{
+					1: {ID: 1, Role: models.RoleStudent, ClassID: &classID},
+				}},
+				&fakeClassRepo{classes: classes},
+			)
+
+			accessible, err := service.IsCourseAccessibleToStudent(1, 7)
+			if err != nil {
+				t.Fatalf("IsCourseAccessibleToStudent() error = %v", err)
+			}
+			if accessible {
+				t.Fatal("IsCourseAccessibleToStudent() = true, want false for unusable class")
+			}
+		})
+	}
+}
+
+func TestSetClassCoursesRejectsInactiveClass(t *testing.T) {
+	classCourseRepo := newFakeClassCourseRepo()
+	classCourseRepo.students[10] = []int64{100}
+	classRepo := &fakeClassRepo{classes: map[int64]*models.MClass{
+		10: {ID: 10, SchoolID: 1, IsActive: false},
+	}}
+	service := newFakeClassCourseService(classCourseRepo, &fakeUserRepo{}, classRepo)
+
+	if err := service.SetClassCourses(1, true, 10, []int64{1}); err == nil {
+		t.Fatal("SetClassCourses() error = nil, want inactive class rejection")
+	}
+	if len(classCourseRepo.mappings[10]) != 0 {
+		t.Fatalf("mappings = %+v, want none for inactive class", classCourseRepo.mappings[10])
+	}
+	if len(classCourseRepo.enrollments) != 0 {
+		t.Fatalf("enrollments = %d, want 0 after inactive class rejection", len(classCourseRepo.enrollments))
+	}
+}
+
 func TestIsCourseAccessibleToTeacher(t *testing.T) {
 	schoolID := int64(1)
 	classCourseRepo := newFakeClassCourseRepo()
 	classCourseRepo.mappings[20] = map[int64]bool{7: true}
 	classCourseRepo.mappings[30] = map[int64]bool{8: true}
+	classCourseRepo.classSchools = map[int64]int64{20: 1, 30: 2}
 	classRepo := &fakeClassRepo{classes: map[int64]*models.MClass{
-		10: {ID: 10, SchoolID: 1},
-		20: {ID: 20, SchoolID: 1},
-		30: {ID: 30, SchoolID: 2},
+		10: {ID: 10, SchoolID: 1, IsActive: true},
+		20: {ID: 20, SchoolID: 1, IsActive: true},
+		30: {ID: 30, SchoolID: 2, IsActive: true},
 	}}
 	userRepo := &fakeUserRepo{users: map[int64]*models.User{
 		5: {ID: 5, Role: models.RoleTeacher, SchoolID: &schoolID},
@@ -342,7 +416,7 @@ func TestSetClassCoursesRejectsActorFromAnotherSchool(t *testing.T) {
 	classCourseRepo := newFakeClassCourseRepo()
 	classCourseRepo.students[10] = []int64{100}
 	classRepo := &fakeClassRepo{classes: map[int64]*models.MClass{
-		10: {ID: 10, SchoolID: 1},
+		10: {ID: 10, SchoolID: 1, IsActive: true},
 	}}
 	userRepo := &fakeUserRepo{users: map[int64]*models.User{
 		5: {ID: 5, Role: models.RoleTeacher, SchoolID: &actorSchoolID},
