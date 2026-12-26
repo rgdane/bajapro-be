@@ -9,12 +9,17 @@ import (
 
 type fakeCodeQuestionRepo struct {
 	adapter.TCodeQuestionRepository
-	question *models.CodeQuestion
-	err      error
+	question          *models.CodeQuestion
+	subLessonCourseID int64
+	err               error
 }
 
 func (r fakeCodeQuestionRepo) FindTCodeQuestionByID(id int64) (*models.CodeQuestion, error) {
 	return r.question, r.err
+}
+
+func (r fakeCodeQuestionRepo) FindCourseIDBySubLessonID(subLessonID int64) (int64, error) {
+	return r.subLessonCourseID, r.err
 }
 
 func TestGetCourseIDByCodeQuestionIDReturnsLessonCourse(t *testing.T) {
@@ -35,6 +40,27 @@ func TestGetCourseIDByCodeQuestionIDReturnsLessonCourse(t *testing.T) {
 	}
 	if got != 99 {
 		t.Fatalf("GetCourseIDByCodeQuestionID() = %d, want 99", got)
+	}
+}
+
+func TestGetCourseIDBySubLessonIDReturnsRepoCourse(t *testing.T) {
+	svc := NewTCodeQuestionService(fakeCodeQuestionRepo{subLessonCourseID: 42}, nil, nil, nil, nil, nil, nil, nil)
+
+	got, err := svc.GetCourseIDBySubLessonID(3)
+	if err != nil {
+		t.Fatalf("GetCourseIDBySubLessonID() error = %v, want nil", err)
+	}
+	if got != 42 {
+		t.Fatalf("GetCourseIDBySubLessonID() = %d, want 42", got)
+	}
+}
+
+func TestGetCourseIDBySubLessonIDPropagatesRepoError(t *testing.T) {
+	want := errors.New("boom")
+	svc := NewTCodeQuestionService(fakeCodeQuestionRepo{err: want}, nil, nil, nil, nil, nil, nil, nil)
+
+	if _, err := svc.GetCourseIDBySubLessonID(3); !errors.Is(err, want) {
+		t.Fatalf("GetCourseIDBySubLessonID() error = %v, want %v", err, want)
 	}
 }
 

@@ -14,6 +14,30 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
+func scrubStudentCodeQuestion(data *dto.TCodeQuestionResponseDto) {
+	if data == nil {
+		return
+	}
+	data.SolutionCode = ""
+	data.EssayQuestions = nil
+	data.CodeAnswers = nil
+	data.CodeHistoryLogs = nil
+}
+
+func requireStudentCodeQuestionAccess(cn *container.AppContainer, role string, userID, courseID int64) error {
+	if role != "student" {
+		return nil
+	}
+	ok, err := cn.ClassCourseHandler.IsCourseAccessibleToStudentHandler(userID, courseID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return domain_err.ErrAksesDitolak
+	}
+	return nil
+}
+
 func CreateTCodeQuestions(cn *container.AppContainer) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		var input dto.TCodeQuestionCreateDto
@@ -45,6 +69,17 @@ func GetTcodeQuestionsBySubLessonID(cn *container.AppContainer) fiber.Handler {
 			)
 		}
 
+		userID, _ := c.Locals("user_id").(int64)
+		if role == "student" {
+			courseID, err := cn.TCodeQuestionHandler.GetCourseIDBySubLessonIDHandler(subLessonID)
+			if err != nil {
+				return presenters.ErrorResponse(c, resourceErrorStatus(err), err)
+			}
+			if err := requireStudentCodeQuestionAccess(cn, role, userID, courseID); err != nil {
+				return presenters.ErrorResponse(c, resourceErrorStatus(err), err)
+			}
+		}
+
 		filter := dto.TCodeQuestionFilterDto{
 			Preload: c.Query("preload", "false") == "true",
 		}
@@ -56,7 +91,7 @@ func GetTcodeQuestionsBySubLessonID(cn *container.AppContainer) fiber.Handler {
 
 		if role == "student" {
 			for i := range data {
-				data[i].SolutionCode = ""
+				scrubStudentCodeQuestion(&data[i])
 			}
 		}
 
@@ -80,6 +115,17 @@ func GetTCodeQuestionByID(cn *container.AppContainer) fiber.Handler {
 			)
 		}
 
+		userID, _ := c.Locals("user_id").(int64)
+		if role == "student" {
+			courseID, err := cn.TCodeQuestionHandler.GetCourseIDByCodeQuestionIDHandler(id)
+			if err != nil {
+				return presenters.ErrorResponse(c, resourceErrorStatus(err), err)
+			}
+			if err := requireStudentCodeQuestionAccess(cn, role, userID, courseID); err != nil {
+				return presenters.ErrorResponse(c, resourceErrorStatus(err), err)
+			}
+		}
+
 		filter := dto.TCodeQuestionFilterDto{
 			Preload: c.Query("preload", "false") == "true",
 		}
@@ -89,8 +135,8 @@ func GetTCodeQuestionByID(cn *container.AppContainer) fiber.Handler {
 			return presenters.ErrorResponse(c, fiber.StatusInternalServerError, err)
 		}
 
-		if role == "student" && data != nil {
-			data.SolutionCode = ""
+		if role == "student" {
+			scrubStudentCodeQuestion(data)
 		}
 
 		return presenters.SuccessResponse(c, data)

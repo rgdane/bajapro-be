@@ -84,6 +84,10 @@ func (f *fakeGuardTCodeQuestionSvc) GetCourseIDByCodeQuestionID(id int64) (int64
 	return f.courseID, f.courseErr
 }
 
+func (f *fakeGuardTCodeQuestionSvc) GetCourseIDBySubLessonID(subLessonID int64) (int64, error) {
+	return f.courseID, f.courseErr
+}
+
 func (f *fakeGuardTCodeQuestionSvc) RunCodeTest(input *dto.CodeTestRunDto) (*dto.CodeTestRunResponseDto, error) {
 	f.runCalled = true
 	f.runQuestionID = input.CodeQuestionID

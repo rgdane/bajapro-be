@@ -12,8 +12,9 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
-func newCodeQuestionReadApp(codeSvc services.TCodeQuestionService, role string) *fiber.App {
+func newCodeQuestionReadApp(codeSvc services.TCodeQuestionService, courseSvc services.ClassCourseService, role string) *fiber.App {
 	cn := &container.AppContainer{
+		ClassCourseHandler:   handlers.NewMClassCourseHandler(courseSvc),
 		TCodeQuestionHandler: handlers.NewTCodeQuestionHandler(codeSvc),
 	}
 	app := fiber.New()
@@ -46,7 +47,7 @@ func TestGetTCodeQuestionByIDStudentHasNoSolutionCode(t *testing.T) {
 	code := &fakeGuardTCodeQuestionSvc{
 		codeQuestion: &models.CodeQuestion{ID: 5, CodeQuestion: "soal", SolutionCode: "public class Main {}"},
 	}
-	app := newCodeQuestionReadApp(code, "student")
+	app := newCodeQuestionReadApp(code, &fakeGuardClassCourseSvc{studentOK: true}, "student")
 
 	resp, err := app.Test(httptest.NewRequest("GET", "/code_questions/5", nil))
 	if err != nil {
@@ -72,7 +73,7 @@ func TestGetTCodeQuestionByIDAdminKeepsSolutionCode(t *testing.T) {
 	code := &fakeGuardTCodeQuestionSvc{
 		codeQuestion: &models.CodeQuestion{ID: 5, CodeQuestion: "soal", SolutionCode: "public class Main {}"},
 	}
-	app := newCodeQuestionReadApp(code, "admin")
+	app := newCodeQuestionReadApp(code, &fakeGuardClassCourseSvc{studentOK: true}, "admin")
 
 	resp, err := app.Test(httptest.NewRequest("GET", "/code_questions/5", nil))
 	if err != nil {
@@ -98,7 +99,7 @@ func TestGetTCodeQuestionsBySubLessonStudentHasNoSolutionCode(t *testing.T) {
 			{ID: 6, CodeQuestion: "soal 2", SolutionCode: "class Other {}"},
 		},
 	}
-	app := newCodeQuestionReadApp(code, "student")
+	app := newCodeQuestionReadApp(code, &fakeGuardClassCourseSvc{studentOK: true}, "student")
 
 	resp, err := app.Test(httptest.NewRequest("GET", "/code_questions/sub_lesson/3", nil))
 	if err != nil {
@@ -128,7 +129,7 @@ func TestGetTCodeQuestionsBySubLessonAdminKeepsSolutionCode(t *testing.T) {
 			{ID: 5, CodeQuestion: "soal", SolutionCode: "public class Main {}"},
 		},
 	}
-	app := newCodeQuestionReadApp(code, "admin")
+	app := newCodeQuestionReadApp(code, &fakeGuardClassCourseSvc{studentOK: true}, "admin")
 
 	resp, err := app.Test(httptest.NewRequest("GET", "/code_questions/sub_lesson/3", nil))
 	if err != nil {
@@ -147,11 +148,123 @@ func TestGetTCodeQuestionsBySubLessonAdminKeepsSolutionCode(t *testing.T) {
 	}
 }
 
+func simpleAnswerKeyQuestion() *models.CodeQuestion {
+	return &models.CodeQuestion{
+		ID:           5,
+		CodeQuestion: "soal",
+		SolutionCode: "secret-solution",
+		EssayQuestions: []models.EssayQuestion{
+			{ID: 1, EssayQuestion: "essay", Answer: "answer-key", Answer2: "answer-2", Answer3: "answer-3", Answer4: "answer-4"},
+		},
+		CodeAnswers:     []models.TCodeAnswer{{ID: 2, ExploringScore: 100}},
+		CodeHistoryLogs: []models.TCodeHistoryLogs{{ID: 3, Message: "log"}},
+	}
+}
+
+func assertNoStudentAnswerKeys(t *testing.T, body any) {
+	t.Helper()
+
+	var walk func(node any)
+	walk = func(node any) {
+		switch value := node.(type) {
+		case map[string]any:
+			for key, child := range value {
+				switch key {
+				case "solution_code":
+					if text, _ := child.(string); text != "" {
+						t.Fatalf("student response leaked solution_code = %q", text)
+					}
+				case "answer", "answer_2", "answer_3", "answer_4",
+					"essay_questions", "code_answers", "code_history_logs":
+					if child != nil {
+						t.Fatalf("student response leaked %q = %v", key, child)
+					}
+				}
+				walk(child)
+			}
+		case []any:
+			for _, child := range value {
+				walk(child)
+			}
+		}
+	}
+	walk(body)
+}
+
+func TestStudentCodeQuestionReadsHideAnswerKeys(t *testing.T) {
+	question := simpleAnswerKeyQuestion()
+	code := &fakeGuardTCodeQuestionSvc{
+		courseID:      7,
+		codeQuestion:  question,
+		codeQuestions: []models.CodeQuestion{*question},
+	}
+	app := newCodeQuestionReadApp(code, &fakeGuardClassCourseSvc{studentOK: true}, "student")
+
+	for _, path := range []string{"/code_questions/5", "/code_questions/sub_lesson/3"} {
+		t.Run(path, func(t *testing.T) {
+			resp, err := app.Test(httptest.NewRequest("GET", path, nil))
+			if err != nil {
+				t.Fatalf("app.Test() error = %v", err)
+			}
+			if resp.StatusCode != fiber.StatusOK {
+				t.Fatalf("status = %d, want %d", resp.StatusCode, fiber.StatusOK)
+			}
+
+			var body any
+			if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+				t.Fatalf("decode error = %v", err)
+			}
+			assertNoStudentAnswerKeys(t, body)
+		})
+	}
+
+	if question.SolutionCode != "secret-solution" ||
+		len(question.EssayQuestions) != 1 ||
+		len(question.CodeAnswers) != 1 ||
+		len(question.CodeHistoryLogs) != 1 {
+		t.Fatal("controller must not mutate the shared code question model")
+	}
+}
+
+func TestGetTCodeQuestionByIDStudentUnmappedForbidden(t *testing.T) {
+	code := &fakeGuardTCodeQuestionSvc{
+		courseID:     7,
+		codeQuestion: &models.CodeQuestion{ID: 5, CodeQuestion: "soal"},
+	}
+	app := newCodeQuestionReadApp(code, &fakeGuardClassCourseSvc{studentOK: false}, "student")
+
+	resp, err := app.Test(httptest.NewRequest("GET", "/code_questions/5", nil))
+	if err != nil {
+		t.Fatalf("app.Test() error = %v", err)
+	}
+	if resp.StatusCode != fiber.StatusForbidden {
+		t.Fatalf("status = %d, want %d", resp.StatusCode, fiber.StatusForbidden)
+	}
+}
+
+func TestGetTCodeQuestionsBySubLessonStudentUnmappedForbidden(t *testing.T) {
+	code := &fakeGuardTCodeQuestionSvc{
+		courseID: 7,
+		codeQuestions: []models.CodeQuestion{
+			{ID: 5, CodeQuestion: "soal"},
+		},
+	}
+	app := newCodeQuestionReadApp(code, &fakeGuardClassCourseSvc{studentOK: false}, "student")
+
+	resp, err := app.Test(httptest.NewRequest("GET", "/code_questions/sub_lesson/3", nil))
+	if err != nil {
+		t.Fatalf("app.Test() error = %v", err)
+	}
+	if resp.StatusCode != fiber.StatusForbidden {
+		t.Fatalf("status = %d, want %d", resp.StatusCode, fiber.StatusForbidden)
+	}
+}
+
 func TestGetTCodeQuestionByIDMissingRoleForbidden(t *testing.T) {
 	code := &fakeGuardTCodeQuestionSvc{
 		codeQuestion: &models.CodeQuestion{ID: 5, CodeQuestion: "soal", SolutionCode: "sol"},
 	}
-	app := newCodeQuestionReadApp(code, "")
+	app := newCodeQuestionReadApp(code, &fakeGuardClassCourseSvc{studentOK: true}, "")
 
 	resp, err := app.Test(httptest.NewRequest("GET", "/code_questions/5", nil))
 	if err != nil {
