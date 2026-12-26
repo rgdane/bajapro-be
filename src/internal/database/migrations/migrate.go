@@ -58,7 +58,9 @@ func Migrate() {
 	}
 
 	MigrateData(db)
-	BackfillClassCourseAccess(db)
+	if err := BackfillClassCourseAccess(db); err != nil {
+		log.Fatalf("❌ Backfill class-course gagal: %v", err)
+	}
 	EnsureManualFks(db)
 
 	log.Println("✅ Migration complete")

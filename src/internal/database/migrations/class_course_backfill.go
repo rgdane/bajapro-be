@@ -1,6 +1,7 @@
 package migrations
 
 import (
+	"fmt"
 	"log"
 
 	"gorm.io/gorm"
@@ -48,31 +49,29 @@ ON t_student_course (user_id, course_id);
 
 // BackfillClassCourseAccess menjaga data lama tetap bisa diakses setelah model
 // akses pindah ke m_class_course, sekaligus mencegah duplikat enrollment.
-// Idempoten: aman dijalankan di setiap boot.
-func BackfillClassCourseAccess(db *gorm.DB) {
+// Idempoten: aman dijalankan di setiap boot. Error dikembalikan agar kegagalan
+// (mis. pembuatan unique index) tidak pernah boot diam-diam.
+func BackfillClassCourseAccess(db *gorm.DB) error {
 	if !db.Migrator().HasTable("t_student_course") ||
 		!db.Migrator().HasTable("m_class_course") ||
 		!db.Migrator().HasTable("users") {
 		log.Println("⏭️ Backfill class-course dilewati: tabel belum tersedia")
-		return
+		return nil
 	}
 
 	if err := db.Exec(dedupeStudentCourseUpdateSQL).Error; err != nil {
-		log.Printf("⚠️ Gagal dedupe t_student_course (update): %v", err)
-		return
+		return fmt.Errorf("dedupe t_student_course (update): %w", err)
 	}
 	if err := db.Exec(dedupeStudentCourseDeleteSQL).Error; err != nil {
-		log.Printf("⚠️ Gagal dedupe t_student_course (delete): %v", err)
-		return
+		return fmt.Errorf("dedupe t_student_course (delete): %w", err)
 	}
 	if err := db.Exec(backfillClassCourseInsertSQL).Error; err != nil {
-		log.Printf("⚠️ Gagal backfill m_class_course: %v", err)
-		return
+		return fmt.Errorf("backfill m_class_course: %w", err)
 	}
 	if err := db.Exec(studentCourseUniqueIndexSQL).Error; err != nil {
-		log.Printf("⚠️ Gagal membuat unique index t_student_course: %v", err)
-		return
+		return fmt.Errorf("buat unique index t_student_course: %w", err)
 	}
 
 	log.Println("✅ Backfill class-course selesai")
+	return nil
 }
