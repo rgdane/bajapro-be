@@ -4,10 +4,24 @@ import (
 	"jk-api/api/http/controllers/v1/dto"
 	"jk-api/api/http/presenters"
 	"jk-api/internal/container"
+	"jk-api/internal/database/models"
+	"jk-api/internal/errors/domain_err"
 	"strconv"
 
 	"github.com/gofiber/fiber/v2"
 )
+
+func ensureClassInTeacherSchool(scope requestScope, classID int64, getClass func(int64) (*models.MClass, error)) error {
+	if !scope.isTeacher {
+		return nil
+	}
+
+	class, err := getClass(classID)
+	if err != nil || class == nil || class.SchoolID != scope.schoolID {
+		return domain_err.ErrAksesDitolak
+	}
+	return nil
+}
 
 func GetClassCourses(cn *container.AppContainer) fiber.Handler {
 	return func(c *fiber.Ctx) error {
@@ -16,8 +30,14 @@ func GetClassCourses(cn *container.AppContainer) fiber.Handler {
 			return presenters.ErrorResponseWithMessage(c, fiber.StatusBadRequest, "Invalid ID")
 		}
 
-		if _, err := resolveScope(c, cn); err != nil {
+		scope, err := resolveScope(c, cn)
+		if err != nil {
 			return presenters.ErrorResponse(c, fiber.StatusForbidden, err)
+		}
+		if err := ensureClassInTeacherSchool(scope, id, func(classID int64) (*models.MClass, error) {
+			return cn.MClassHandler.GetMClassByIDHandler(classID, dto.MClassFilterDto{})
+		}); err != nil {
+			return presenters.ErrorResponseWithMessage(c, fiber.StatusForbidden, "Tidak berhak mengakses kelas dari sekolah lain")
 		}
 
 		courseIDs, err := cn.ClassCourseHandler.GetClassCoursesHandler(id)

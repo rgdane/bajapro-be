@@ -3,8 +3,10 @@ package controllers
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"jk-api/api/http/controllers/v1/handlers"
 	"jk-api/internal/container"
+	"jk-api/internal/database/models"
 	"jk-api/internal/errors/domain_err"
 	"jk-api/pkg/services/v1"
 	"net/http/httptest"
@@ -168,5 +170,49 @@ func TestGetClassCoursesEmptyDoesNotPanic(t *testing.T) {
 	}
 	if resp.StatusCode != fiber.StatusOK {
 		t.Fatalf("status = %d, want %d", resp.StatusCode, fiber.StatusOK)
+	}
+}
+
+func TestEnsureClassInTeacherSchoolAdminSkipsLookup(t *testing.T) {
+	called := false
+	err := ensureClassInTeacherSchool(requestScope{}, 5, func(int64) (*models.MClass, error) {
+		called = true
+		return nil, nil
+	})
+	if err != nil {
+		t.Fatalf("ensureClassInTeacherSchool() error = %v, want nil", err)
+	}
+	if called {
+		t.Fatal("admin scope must not load the class")
+	}
+}
+
+func TestEnsureClassInTeacherSchoolSameSchool(t *testing.T) {
+	scope := requestScope{isTeacher: true, schoolID: 1}
+	err := ensureClassInTeacherSchool(scope, 5, func(id int64) (*models.MClass, error) {
+		return &models.MClass{ID: id, SchoolID: 1}, nil
+	})
+	if err != nil {
+		t.Fatalf("ensureClassInTeacherSchool() error = %v, want nil", err)
+	}
+}
+
+func TestEnsureClassInTeacherSchoolOtherSchool(t *testing.T) {
+	scope := requestScope{isTeacher: true, schoolID: 1}
+	err := ensureClassInTeacherSchool(scope, 5, func(id int64) (*models.MClass, error) {
+		return &models.MClass{ID: id, SchoolID: 2}, nil
+	})
+	if !errors.Is(err, domain_err.ErrAksesDitolak) {
+		t.Fatalf("ensureClassInTeacherSchool() error = %v, want ErrAksesDitolak", err)
+	}
+}
+
+func TestEnsureClassInTeacherSchoolLookupError(t *testing.T) {
+	scope := requestScope{isTeacher: true, schoolID: 1}
+	err := ensureClassInTeacherSchool(scope, 5, func(int64) (*models.MClass, error) {
+		return nil, errors.New("not found")
+	})
+	if !errors.Is(err, domain_err.ErrAksesDitolak) {
+		t.Fatalf("ensureClassInTeacherSchool() error = %v, want ErrAksesDitolak", err)
 	}
 }
