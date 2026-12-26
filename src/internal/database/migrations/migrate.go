@@ -32,6 +32,7 @@ func Migrate() {
 		&models.MSubLesson{},
 		&models.MBadgeSettings{},
 		&models.MCourse{},
+		&models.MClassCourse{},
 		&models.MMaterials{},
 		&models.TStudentCourse{},
 		&models.TStudentProgress{},
